@@ -43,7 +43,7 @@ fn main() {
         }
     }));
 
-    log_msg("=== ClipMate (Tauri 2.0) 启动 ===");
+    log_msg("=== Запуск ClipMate (Tauri 2.0) ===");
 
     // 加载数据
     let mut history = load_history();
@@ -64,11 +64,11 @@ fn main() {
                 break;
             }
         }
-        log_msg(&format!("启动裁剪: 移除 {} 条多余历史（上限 {}）", removed - to_remove, max));
+        log_msg(&format!("Обрезка при запуске: удалено записей: {} (лимит {})", removed - to_remove, max));
         save_history(&history);
     }
 
-    log_msg(&format!("加载历史: {} 条, 布局: {}", history.len(), settings.layout));
+    log_msg(&format!("Загружено записей: {}, макет: {}", history.len(), settings.layout));
 
     let auto_start_label = if settings.auto_start { "Автозапуск ✓" } else { "Автозапуск" };
     let settings_clone = settings.clone();
@@ -84,14 +84,14 @@ fn main() {
         autostart_menu_text: Mutex::new(auto_start_label.to_string()),
     };
 
-    log_msg("构建 Tauri 应用...");
+    log_msg("Сборка приложения Tauri...");
 
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![])))
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            log_msg("第二个实例启动，聚焦已有窗口");
+            log_msg("Запущен второй экземпляр, фокус на существующем окне");
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.set_skip_taskbar(true);
@@ -106,27 +106,27 @@ fn main() {
         }))
         .manage(state)
         .setup(move |app| {
-            log_msg("setup 回调开始");
+            log_msg("Начало setup-колбэка");
 
             // 托盘菜单（安全处理，失败不 panic）
             let show_item = match MenuItemBuilder::with_id("show", "Показать ClipMate").build(app) {
                 Ok(item) => item,
                 Err(e) => {
-                    log_msg(&format!("托盘菜单项创建失败: {}", e));
+                    log_msg(&format!("Не удалось создать пункт меню трея: {}", e));
                     return Ok(());
                 }
             };
             let autostart_item = match MenuItemBuilder::with_id("autostart", auto_start_label).build(app) {
                 Ok(item) => item,
                 Err(e) => {
-                    log_msg(&format!("托盘菜单项创建失败: {}", e));
+                    log_msg(&format!("Не удалось создать пункт меню трея: {}", e));
                     return Ok(());
                 }
             };
             let quit_item = match MenuItemBuilder::with_id("quit", "Выход").build(app) {
                 Ok(item) => item,
                 Err(e) => {
-                    log_msg(&format!("托盘菜单项创建失败: {}", e));
+                    log_msg(&format!("Не удалось создать пункт меню трея: {}", e));
                     return Ok(());
                 }
             };
@@ -141,12 +141,12 @@ fn main() {
             {
                 Ok(m) => m,
                 Err(e) => {
-                    log_msg(&format!("托盘菜单创建失败: {}", e));
+                    log_msg(&format!("Не удалось создать меню трея: {}", e));
                     return Ok(());
                 }
             };
 
-            log_msg("托盘菜单创建成功");
+            log_msg("Меню трея создано");
 
             // 提前 clone autostart_item 供后续 settings-updated 监听使用
             let autostart_item_for_listener = autostart_item.clone();
@@ -190,13 +190,13 @@ fn main() {
                                             let manager = app.autolaunch();
                                             if enable {
                                                 match manager.enable() {
-                                                    Ok(_) => log_msg("开机自启动已启用"),
-                                                    Err(e) => log_msg(&format!("开机自启动启用失败: {}", e)),
+                                                    Ok(_) => log_msg("Автозапуск включён"),
+                                                    Err(e) => log_msg(&format!("Не удалось включить автозапуск: {}", e)),
                                                 }
                                             } else {
                                                 match manager.disable() {
-                                                    Ok(_) => log_msg("开机自启动已关闭"),
-                                                    Err(e) => log_msg(&format!("开机自启动关闭失败: {}", e)),
+                                                    Ok(_) => log_msg("Автозапуск отключён"),
+                                                    Err(e) => log_msg(&format!("Не удалось отключить автозапуск: {}", e)),
                                                 }
                                             }
                                         }
@@ -213,18 +213,18 @@ fn main() {
                     })
                     .build(app)
                 {
-                    Ok(_) => log_msg("托盘图标创建成功"),
-                    Err(e) => log_msg(&format!("托盘图标创建失败: {}", e)),
+                    Ok(_) => log_msg("Иконка трея создана"),
+                    Err(e) => log_msg(&format!("Не удалось создать иконку трея: {}", e)),
                 }
             } else {
-                log_msg("警告: 默认窗口图标加载失败，跳过托盘");
+                log_msg("Внимание: не удалось загрузить иконку окна по умолчанию, трей пропущен");
             }
 
             let app_handle = app.handle().clone();
 
             // 设置窗口位置
             if let Some(window) = app.get_webview_window("main") {
-                log_msg("窗口已获取，设置位置...");
+                log_msg("Окно получено, задаём позицию...");
                 position_window(&window, &app_handle);
 
                 // 确保窗口不出现在任务栏（只显示托盘图标）
@@ -243,7 +243,7 @@ fn main() {
                                 // 检查保护期
                                 if let Some(state) = app_h.try_state::<AppState>() {
                                     if let Ok(last_shown) = state.last_shown.lock() {
-                                        if last_shown.elapsed() < Duration::from_millis(500) {
+                                        if last_shown.elapsed() < Duration::from_millis(1500) {
                                             return;
                                         }
                                     }
@@ -254,26 +254,26 @@ fn main() {
                                     // 再次检查保护期
                                     if let Some(state) = app_h.try_state::<AppState>() {
                                         if let Ok(last_shown) = state.last_shown.lock() {
-                                            if last_shown.elapsed() < Duration::from_millis(500) {
+                                            if last_shown.elapsed() < Duration::from_millis(1500) {
                                                 return;
                                             }
                                         }
                                     }
                                     if !w.is_focused().unwrap_or(false) {
-                                        log_msg("窗口失焦，自动隐藏");
+                                        log_msg("Окно потеряло фокус, скрываем автоматически");
                                         let _ = w.hide();
                                     }
                                 }
                             });
                         }
                         WindowEvent::Destroyed => {
-                            log_msg("窗口已销毁");
+                            log_msg("Окно уничтожено");
                         }
                         _ => {}
                     }
                 });
             } else {
-                log_msg("警告: 无法获取主窗口");
+                log_msg("Внимание: не удалось получить главное окно");
             }
 
             // 注册全局快捷键
@@ -293,7 +293,7 @@ fn main() {
                         let keep_ids: Vec<i64> = history.iter().map(|i| i.id).collect();
                         drop(history);
                         cleanup_old_images(&keep_ids, max_storage_mb);
-                        log_msg(&format!("启动清理完成，图片目录 {:.1}MB", get_images_total_size() as f64 / 1024.0 / 1024.0));
+                        log_msg(&format!("Очистка при запуске завершена, каталог изображений {:.1} МБ", get_images_total_size() as f64 / 1024.0 / 1024.0));
                     }
                 }
             }
@@ -311,7 +311,7 @@ fn main() {
                             let keep_ids: Vec<i64> = history.iter().map(|i| i.id).collect();
                             drop(history);
                             cleanup_old_images(&keep_ids, max_storage_mb);
-                            log_msg(&format!("定期清理完成，图片目录 {:.1}MB", get_images_total_size() as f64 / 1024.0 / 1024.0));
+                            log_msg(&format!("Плановая очистка завершена, каталог изображений {:.1} МБ", get_images_total_size() as f64 / 1024.0 / 1024.0));
                         }
                     }
                 }
@@ -324,7 +324,7 @@ fn main() {
                 let rt = match tokio::runtime::Runtime::new() {
                     Ok(rt) => rt,
                     Err(e) => {
-                        log_msg(&format!("创建 tokio runtime 失败: {}", e));
+                        log_msg(&format!("Не удалось создать tokio runtime: {}", e));
                         return;
                     }
                 };
@@ -346,7 +346,7 @@ fn main() {
                 };
             });
 
-            log_msg("setup 完成");
+            log_msg("Setup завершён");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -374,15 +374,15 @@ fn main() {
 
     match result {
         Ok(app) => {
-            log_msg("Tauri 构建成功，开始运行");
+            log_msg("Сборка Tauri успешна, запуск");
             app.run(|_app_handle, event| {
                 if let RunEvent::Exit = event {
-                    log_msg("ClipMate 退出");
+                    log_msg("Выход ClipMate");
                 }
             });
         }
         Err(e) => {
-            log_msg(&format!("Tauri 构建失败: {}", e));
+            log_msg(&format!("Сборка Tauri не удалась: {}", e));
             // 等待日志写入
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -398,15 +398,15 @@ fn encode_clipboard_image(data: &[u8], width: usize, height: usize) -> Result<Ve
     if data.len() == expected_len {
         // 标准情况：数据长度完全匹配
         let rgba = image::RgbaImage::from_raw(width as u32, height as u32, data.to_vec())
-            .ok_or_else(|| format!("from_raw 失败: {}x{} 需要{}字节，实际{}字节", width, height, expected_len, data.len()))?;
+            .ok_or_else(|| format!("from_raw не удался: {}x{} нужно {} байт, получено {} байт", width, height, expected_len, data.len()))?;
         let mut buf = Vec::new();
         let mut cursor = std::io::Cursor::new(&mut buf);
         rgba.write_to(&mut cursor, image::ImageFormat::Png)
-            .map_err(|e| format!("PNG编码失败: {}", e))?;
+            .map_err(|e| format!("Ошибка кодирования PNG: {}", e))?;
         Ok(buf)
     } else if data.len() > expected_len {
         // 数据比预期多：可能包含行对齐填充（DIB stride），尝试逐行提取
-        log_msg(&format!("图片数据超长: 期望{}字节，实际{}字节，尝试行对齐处理", expected_len, data.len()));
+        log_msg(&format!("Данные изображения длиннее ожидаемого: ожидалось {} байт, получено {} байт, пробуем выравнивание строк", expected_len, data.len()));
 
         // 计算可能的 stride（每行字节数，向上取整到4字节）
         let row_bytes = width * 4;
@@ -419,39 +419,39 @@ fn encode_clipboard_image(data: &[u8], width: usize, height: usize) -> Result<Ve
                 clean_data.extend_from_slice(&data[offset..offset + row_bytes]);
             }
             let rgba = image::RgbaImage::from_raw(width as u32, height as u32, clean_data)
-                .ok_or_else(|| "行对齐处理后 from_raw 仍然失败".to_string())?;
+                .ok_or_else(|| "from_raw не удался даже после выравнивания строк".to_string())?;
             let mut buf = Vec::new();
             let mut cursor = std::io::Cursor::new(&mut buf);
             rgba.write_to(&mut cursor, image::ImageFormat::Png)
-                .map_err(|e| format!("PNG编码失败: {}", e))?;
+                .map_err(|e| format!("Ошибка кодирования PNG: {}", e))?;
             Ok(buf)
         } else {
             // stride 不匹配，直接截断到期望长度尝试
-            log_msg(&format!("stride不匹配 (stride={}, 需要{})，截断尝试", stride, data.len() / height));
+            log_msg(&format!("Несовпадение stride (stride={}, нужно {}), пробуем обрезку", stride, data.len() / height));
             let truncated = &data[..expected_len.min(data.len())];
             let mut padded = truncated.to_vec();
             padded.resize(expected_len, 0);
 
             let rgba = image::RgbaImage::from_raw(width as u32, height as u32, padded)
-                .ok_or_else(|| format!("截断后 from_raw 仍然失败: {}x{}", width, height))?;
+                .ok_or_else(|| format!("from_raw не удался после обрезки: {}x{}", width, height))?;
             let mut buf = Vec::new();
             let mut cursor = std::io::Cursor::new(&mut buf);
             rgba.write_to(&mut cursor, image::ImageFormat::Png)
-                .map_err(|e| format!("PNG编码失败: {}", e))?;
+                .map_err(|e| format!("Ошибка кодирования PNG: {}", e))?;
             Ok(buf)
         }
     } else {
         // 数据比预期少：填充零
-        log_msg(&format!("图片数据不足: 期望{}字节，实际{}字节，零填充", expected_len, data.len()));
+        log_msg(&format!("Данных изображения недостаточно: ожидалось {} байт, получено {} байт, дополняем нулями", expected_len, data.len()));
         let mut padded = data.to_vec();
         padded.resize(expected_len, 0);
 
         let rgba = image::RgbaImage::from_raw(width as u32, height as u32, padded)
-            .ok_or_else(|| format!("填充后 from_raw 失败: {}x{}", width, height))?;
+            .ok_or_else(|| format!("from_raw не удался после дополнения: {}x{}", width, height))?;
         let mut buf = Vec::new();
         let mut cursor = std::io::Cursor::new(&mut buf);
         rgba.write_to(&mut cursor, image::ImageFormat::Png)
-            .map_err(|e| format!("PNG编码失败: {}", e))?;
+            .map_err(|e| format!("Ошибка кодирования PNG: {}", e))?;
         Ok(buf)
     }
 }
@@ -487,7 +487,7 @@ fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
         (w, h, x, y)
     };
 
-    log_msg(&format!("窗口定位: {}x{} at ({},{}), 工作区: {}x{}..{}x{}, 布局: {}",
+    log_msg(&format!("Позиция окна: {}x{} в ({},{}), рабочая область: {}x{}..{}x{}, макет: {}",
         w, h, x, y, work_left, work_top, work_right, work_bottom,
         if is_right { "right" } else { "bottom" }));
 
@@ -522,9 +522,9 @@ fn register_global_shortcut(app: &AppHandle, shortcut: &str) {
                 }
             }
     }) {
-        log_msg(&format!("快捷键注册失败: {}", e));
+        log_msg(&format!("Не удалось зарегистрировать горячую клавишу: {}", e));
         if shortcut != "Ctrl+Shift+V" {
-            log_msg("回退到默认快捷键 Ctrl+Shift+V");
+            log_msg("Откат к горячей клавише по умолчанию Ctrl+Shift+V");
             let _ = gs.on_shortcut("Ctrl+Shift+V", move |app, _shortcut, event| {
                 use tauri_plugin_global_shortcut::ShortcutState;
                 if event.state != ShortcutState::Pressed { return; }
@@ -545,14 +545,14 @@ fn register_global_shortcut(app: &AppHandle, shortcut: &str) {
         return;
     }
 
-    log_msg(&format!("全局快捷键已注册: {}", shortcut));
+    log_msg(&format!("Глобальная горячая клавиша зарегистрирована: {}", shortcut));
 }
 
 /// 重新注册快捷键：先注销旧的，再注册新的
 pub fn reregister_global_shortcut(app: &AppHandle, old_shortcut: &str, new_shortcut: &str) {
     let gs = app.global_shortcut();
     let _ = gs.unregister(old_shortcut);
-    log_msg(&format!("已注销旧快捷键: {}", old_shortcut));
+    log_msg(&format!("Старая горячая клавиша снята: {}", old_shortcut));
     register_global_shortcut(app, new_shortcut);
 }
 
@@ -569,7 +569,7 @@ fn read_clipboard_image_win32() -> Option<(Vec<u8>, usize, usize)> {
 
     unsafe {
         if OpenClipboard(HWND(std::ptr::null_mut())).is_err() {
-            log_msg("Win32回退: 无法打开剪贴板");
+            log_msg("Резерв Win32: не удалось открыть буфер обмена");
             return None;
         }
 
@@ -580,7 +580,7 @@ fn read_clipboard_image_win32() -> Option<(Vec<u8>, usize, usize)> {
                 if IsClipboardFormatAvailable(png_format).is_ok() {
                     if let Ok(handle) = GetClipboardData(png_format) {
                         if let Some(data) = read_global_memory(HGLOBAL(handle.0)) {
-                            log_msg(&format!("Win32回退: 读取到 CF_PNG ({}字节)", data.len()));
+                            log_msg(&format!("Резерв Win32: получен CF_PNG ({} байт)", data.len()));
                             if let Ok(img) = image::load_from_memory(&data) {
                                 let (w, h) = (img.width() as usize, img.height() as usize);
                                 break 'outer Some((data, w, h));
@@ -595,7 +595,7 @@ fn read_clipboard_image_win32() -> Option<(Vec<u8>, usize, usize)> {
             if IsClipboardFormatAvailable(cf_dib).is_ok() {
                 if let Ok(handle) = GetClipboardData(cf_dib) {
                     if let Some(data) = read_global_memory(HGLOBAL(handle.0)) {
-                        log_msg(&format!("Win32回退: 读取到 CF_DIB ({}字节)", data.len()));
+                        log_msg(&format!("Резерв Win32: получен CF_DIB ({} байт)", data.len()));
                         if let Some((png_bytes, w, h)) = convert_dib_to_png(&data) {
                             break 'outer Some((png_bytes, w, h));
                         }
@@ -603,7 +603,7 @@ fn read_clipboard_image_win32() -> Option<(Vec<u8>, usize, usize)> {
                 }
             }
 
-            log_msg("Win32回退: 剪贴板中无可用图片格式");
+            log_msg("Резерв Win32: в буфере обмена нет подходящего формата изображения");
             None
         };
 
@@ -635,7 +635,7 @@ unsafe fn read_global_memory(handle: windows::Win32::Foundation::HGLOBAL) -> Opt
 #[cfg(target_os = "windows")]
 fn convert_dib_to_png(dib_data: &[u8]) -> Option<(Vec<u8>, usize, usize)> {
     if dib_data.len() < 40 {
-        log_msg(&format!("DIB数据太短: {}字节", dib_data.len()));
+        log_msg(&format!("DIB-данные слишком короткие: {} байт", dib_data.len()));
         return None;
     }
 
@@ -649,7 +649,7 @@ fn convert_dib_to_png(dib_data: &[u8]) -> Option<(Vec<u8>, usize, usize)> {
     let top_down = bi_height_raw < 0;
     let bi_height = if top_down { -bi_height_raw as usize } else { bi_height_raw as usize };
 
-    log_msg(&format!("DIB信息: {}x{}, {}bit, compression={}, top_down={}",
+    log_msg(&format!("DIB: {}x{}, {} бит, compression={}, top_down={}",
         bi_width, bi_height, bi_bit_count, bi_compression, top_down));
 
     // 支持的压缩格式：
@@ -657,11 +657,11 @@ fn convert_dib_to_png(dib_data: &[u8]) -> Option<(Vec<u8>, usize, usize)> {
     //   3 = BI_BITFIELDS（32位下带颜色掩码，像素数据仍是未压缩 BGRA）
     //   4 = BI_JPEG / 5 = BI_PNG（剪贴板中不应出现，但记录日志）
     if bi_compression != 0 && bi_compression != 3 {
-        log_msg(&format!("DIB压缩格式不支持: compression={}（0=未压缩,3=BI_BITFIELDS）", bi_compression));
+        log_msg(&format!("Формат сжатия DIB не поддерживается: compression={} (0=без сжатия, 3=BI_BITFIELDS)", bi_compression));
         return None;
     }
     if bi_bit_count != 32 && bi_bit_count != 24 {
-        log_msg(&format!("DIB位深不支持: {}bit（仅支持24/32位）", bi_bit_count));
+        log_msg(&format!("Глубина цвета DIB не поддерживается: {} бит (только 24/32)", bi_bit_count));
         return None;
     }
 
@@ -670,7 +670,7 @@ fn convert_dib_to_png(dib_data: &[u8]) -> Option<(Vec<u8>, usize, usize)> {
     let mask_size = if bi_compression == 3 { 12usize } else { 0 };
     let pixel_data_offset = bi_size + mask_size;
     if pixel_data_offset >= dib_data.len() {
-        log_msg(&format!("DIB像素数据偏移超出范围: offset={}, len={}", pixel_data_offset, dib_data.len()));
+        log_msg(&format!("Смещение пиксельных данных DIB вне диапазона: offset={}, len={}", pixel_data_offset, dib_data.len()));
         return None;
     }
 
@@ -680,7 +680,7 @@ fn convert_dib_to_png(dib_data: &[u8]) -> Option<(Vec<u8>, usize, usize)> {
     let row_stride = (row_bytes + 3) & !3; // 4字节对齐
 
     if pixels.len() < row_stride * bi_height {
-        log_msg(&format!("DIB像素数据不足: 需要{}字节，实际{}字节",
+        log_msg(&format!("Недостаточно пиксельных данных DIB: нужно {} байт, получено {} байт",
             row_stride * bi_height, pixels.len()));
         return None;
     }
@@ -709,13 +709,13 @@ fn convert_dib_to_png(dib_data: &[u8]) -> Option<(Vec<u8>, usize, usize)> {
             match img.write_to(&mut cursor, image::ImageFormat::Png) {
                 Ok(_) => Some((buf, bi_width, bi_height)),
                 Err(e) => {
-                    log_msg(&format!("DIB转PNG编码失败: {}", e));
+                    log_msg(&format!("Ошибка кодирования DIB в PNG: {}", e));
                     None
                 }
             }
         }
         None => {
-            log_msg("DIB转RGBA失败: from_raw返回None");
+            log_msg("Не удалось преобразовать DIB в RGBA: from_raw вернул None");
             None
         }
     }
@@ -738,7 +738,7 @@ fn start_clipboard_watcher(app: AppHandle) {
             let mut clipboard = match arboard::Clipboard::new() {
                 Ok(cb) => {
                     if clipboard_fail_count > 0 {
-                        log_msg(&format!("剪贴板访问恢复（之前连续失败 {} 次）", clipboard_fail_count));
+                        log_msg(&format!("Доступ к буферу обмена восстановлен (неудач подряд до этого: {})", clipboard_fail_count));
                     }
                     clipboard_fail_count = 0;
                     last_clipboard_err_logged = false;
@@ -747,7 +747,7 @@ fn start_clipboard_watcher(app: AppHandle) {
                 Err(e) => {
                     clipboard_fail_count += 1;
                     if !last_clipboard_err_logged {
-                        log_msg(&format!("剪贴板访问失败（第{}次）: {}", clipboard_fail_count, e));
+                        log_msg(&format!("Ошибка доступа к буферу обмена (попытка {}): {}", clipboard_fail_count, e));
                         last_clipboard_err_logged = true;
                     }
                     continue;
@@ -758,7 +758,7 @@ fn start_clipboard_watcher(app: AppHandle) {
             let mut text_processed = false;
             match clipboard.get_text() {
                 Ok(text) if !text.is_empty() && text != last_text => {
-                    log_msg(&format!("剪贴板文字: {}...", &text.chars().take(50).collect::<String>()));
+                    log_msg(&format!("Текст в буфере обмена: {}...", &text.chars().take(50).collect::<String>()));
                     last_text = text.clone();
                     last_image_hash.clear();
 
@@ -834,7 +834,7 @@ fn start_clipboard_watcher(app: AppHandle) {
                     match encode_clipboard_image(&img_data, img.width, img.height) {
                         Ok(png_data) => Some((png_data, img.width, img.height)),
                         Err(e) => {
-                            log_msg(&format!("arboard图片编码失败: {}，尝试Win32回退", e));
+                            log_msg(&format!("Ошибка кодирования изображения arboard: {}, пробуем резерв Win32", e));
                             read_clipboard_image_win32()
                         }
                     }
@@ -843,7 +843,7 @@ fn start_clipboard_watcher(app: AppHandle) {
                     // arboard 失败，尝试 Win32 API 回退
                     img_err_count += 1;
                     if img_err_count <= 3 || img_err_count % 100 == 0 {
-                        log_msg(&format!("arboard图片读取失败（第{}次）: {}，尝试Win32回退", img_err_count, e));
+                        log_msg(&format!("Ошибка чтения изображения arboard (попытка {}): {}, пробуем резерв Win32", img_err_count, e));
                     }
                     read_clipboard_image_win32()
                 }
@@ -853,7 +853,7 @@ fn start_clipboard_watcher(app: AppHandle) {
                 // 用 PNG 数据计算 hash 去重
                 let hash = compute_image_hash(&png_data);
                 if hash != last_image_hash {
-                    log_msg(&format!("剪贴板图片变化 ({}x{}, {}字节)", img_w, img_h, png_data.len()));
+                    log_msg(&format!("Изображение в буфере обмена изменилось ({}x{}, {} байт)", img_w, img_h, png_data.len()));
                     last_image_hash = hash.clone();
                     if !text_processed {
                         last_text.clear();
@@ -868,10 +868,10 @@ fn start_clipboard_watcher(app: AppHandle) {
                                 let file_path = images_dir().join(format!("{}.png", id));
                                 let write_ok = std::fs::write(&file_path, &png_data).is_ok();
                                 if !write_ok {
-                                    log_msg(&format!("图片文件写入失败: {:?}", file_path));
+                                    log_msg(&format!("Не удалось записать файл изображения: {:?}", file_path));
                                     continue;
                                 }
-                                log_msg(&format!("图片已保存: {}.png ({}KB)", id, png_data.len() / 1024));
+                                log_msg(&format!("Изображение сохранено: {}.png ({} КБ)", id, png_data.len() / 1024));
 
                                 // 生成缩略图
                                 generate_and_save_thumbnail(&png_data, id);

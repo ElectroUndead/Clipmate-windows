@@ -57,7 +57,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
                 }
             }
             save_history(&history);
-            log_msg(&format!("设置变更裁剪: 历史裁剪到 {} 条", history.len()));
+            log_msg(&format!("Изменение настроек: история обрезана до {} записей", history.len()));
             // 通知前端刷新
             let _ = app.emit("history-updated", ());
         }
@@ -67,7 +67,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
     if shortcut_changed {
         let gs = app.global_shortcut();
         let _ = gs.unregister(old_shortcut.as_str());
-        log_msg(&format!("已注销旧快捷键: {}", old_shortcut));
+        log_msg(&format!("Старая горячая клавиша снята: {}", old_shortcut));
 
         let new_shortcut = new_settings.toggle_shortcut.clone();
         if let Err(e) = gs.on_shortcut(new_shortcut.as_str(), move |app, _shortcut, event| {
@@ -85,7 +85,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
                 }
             }
         }) {
-            log_msg(&format!("新快捷键注册失败: {}, 回退默认", e));
+            log_msg(&format!("Не удалось зарегистрировать новую горячую клавишу: {}, откат к значению по умолчанию", e));
             let _ = gs.on_shortcut("Ctrl+Shift+V", move |app, _shortcut, event| {
                 use tauri_plugin_global_shortcut::ShortcutState;
                 if event.state != ShortcutState::Pressed { return; }
@@ -102,7 +102,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
                 }
             });
         } else {
-            log_msg(&format!("新快捷键已注册: {}", new_shortcut));
+            log_msg(&format!("Новая горячая клавиша зарегистрирована: {}", new_shortcut));
         }
     }
 
@@ -158,11 +158,11 @@ pub fn delete_item(item_id: i64, state: State<'_, AppState>) -> Result<Vec<ClipI
             let thumb_path = images_dir().join(format!("thumb_{}.png", item_id));
             if img_path.exists() {
                 let _ = fs::remove_file(&img_path);
-                log_msg(&format!("删除图片文件: {}.png", item_id));
+                log_msg(&format!("Удалён файл изображения: {}.png", item_id));
             }
             if thumb_path.exists() {
                 let _ = fs::remove_file(&thumb_path);
-                log_msg(&format!("删除缩略图: thumb_{}.png", item_id));
+                log_msg(&format!("Удалена миниатюра: thumb_{}.png", item_id));
             }
         }
     }
@@ -441,10 +441,10 @@ pub fn set_autostart(enable: bool, app: AppHandle, state: State<'_, AppState>) -
     let manager = app.autolaunch();
     if enable {
         manager.enable().map_err(|e| e.to_string())?;
-        log_msg("开机自启动已启用（设置面板）");
+        log_msg("Автозапуск включён (панель настроек)");
     } else {
         manager.disable().map_err(|e| e.to_string())?;
-        log_msg("开机自启动已关闭（设置面板）");
+        log_msg("Автозапуск отключён (панель настроек)");
     }
     {
         let mut settings = state.settings.lock().map_err(|e| e.to_string())?;

@@ -198,7 +198,7 @@ pub fn save_clipboard_image(data: &[u8], item_id: i64) -> Option<String> {
     let dir = images_dir();
     let file_path = dir.join(format!("{}.png", item_id));
     fs::write(&file_path, data).ok()?;
-    log_msg(&format!("图片已保存: {}.png ({}KB)", item_id, data.len() / 1024));
+    log_msg(&format!("Изображение сохранено: {}.png ({} КБ)", item_id, data.len() / 1024));
 
     // 同时生成缩略图
     generate_and_save_thumbnail(data, item_id);
@@ -227,18 +227,18 @@ pub fn generate_and_save_thumbnail(image_data: &[u8], item_id: i64) {
             let mut buf = Vec::new();
             let mut cursor = std::io::Cursor::new(&mut buf);
             if let Err(e) = thumb_img.write_to(&mut cursor, image::ImageFormat::Png) {
-                log_msg(&format!("缩略图编码失败: {}", e));
+                log_msg(&format!("Ошибка кодирования миниатюры: {}", e));
                 return;
             }
 
             if let Err(e) = fs::write(&thumb_path, &buf) {
-                log_msg(&format!("缩略图写入失败: {}", e));
+                log_msg(&format!("Не удалось записать миниатюру: {}", e));
             } else {
-                log_msg(&format!("缩略图已保存: thumb_{}.png ({}KB)", item_id, buf.len() / 1024));
+                log_msg(&format!("Миниатюра сохранена: thumb_{}.png ({} КБ)", item_id, buf.len() / 1024));
             }
         }
         Err(e) => {
-            log_msg(&format!("缩略图生成失败 (解码): {}", e));
+            log_msg(&format!("Не удалось создать миниатюру (декодирование): {}", e));
         }
     }
 }
@@ -277,7 +277,7 @@ pub fn cleanup_old_images(keep_ids: &[i64], max_storage_mb: u64) {
             }
         }
         if removed > 0 {
-            log_msg(&format!("清理孤儿图片: {} 个", removed));
+            log_msg(&format!("Удалено осиротевших изображений: {}", removed));
         }
     }
 
@@ -355,12 +355,12 @@ fn cleanup_oversized_images(max_storage_mb: u64) {
         if fs::remove_file(&path).is_ok() {
             current_size -= size;
             removed += 1;
-            log_msg(&format!("清理超容图片: {} ({}KB)", name, size / 1024));
+            log_msg(&format!("Удалено изображение при превышении лимита: {} ({} КБ)", name, size / 1024));
         }
     }
 
     if removed > 0 {
-        log_msg(&format!("图片清理完成，删除 {} 个，剩余 {:.1}MB", removed, current_size as f64 / 1024.0 / 1024.0));
+        log_msg(&format!("Очистка изображений завершена: удалено {}, осталось {:.1} МБ", removed, current_size as f64 / 1024.0 / 1024.0));
     }
 }
 

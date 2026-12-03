@@ -17,7 +17,7 @@
         "title": "ClipMate",
         "width": 300,
         "height": 300,
-        "transparent": true,
+        "transparent": false,
         "decorations": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
