@@ -323,6 +323,13 @@ let editDialog = null; // { id, tags: [], note, tagInput }
 let previewState = null; // { id, imageSrc, loading, error }
 let settingsLanguageSnapshot = 'ru';
 let settingsError = '';
+let historyRefreshTimer = null;
+let historyRefreshRunning = false;
+let historyRefreshQueued = false;
+let timeTicker = null;
+let initialFocusDone = false;
+let windowAnimationTimer = null;
+let windowAnimationEnd = null;
 
 // ─── LRU-кэш миниатюр ──────────────────────────────────────────
 
@@ -417,9 +424,39 @@ function normalizeSettings(raw) {
 }
 
 async function refreshHistory() {
-  history = normalizeHistory(await invoke('get_history'));
-  syncOpenDialogs();
-  render();
+  if (historyRefreshRunning) {
+    historyRefreshQueued = true;
+    return;
+  }
+  historyRefreshRunning = true;
+  try {
+    const next = normalizeHistory(await invoke('get_history'));
+    const changed = JSON.stringify(next) !== JSON.stringify(history);
+    history = next;
+    syncOpenDialogs();
+    if (changed) render();
+  } catch (e) {
+    console.error('History refresh failed:', e);
+  } finally {
+    historyRefreshRunning = false;
+    if (historyRefreshQueued) {
+      historyRefreshQueued = false;
+      scheduleHistoryRefresh();
+    }
+  }
+}
+
+function scheduleHistoryRefresh() {
+  if (historyRefreshRunning) {
+    historyRefreshQueued = true;
+    return;
+  }
+  if (historyRefreshTimer) return;
+  // Clipboard events arrive in bursts; coalesce them into one DOM update.
+  historyRefreshTimer = setTimeout(() => {
+    historyRefreshTimer = null;
+    refreshHistory();
+  }, 100);
 }
 
 function syncOpenDialogs() {
@@ -440,8 +477,8 @@ async function init() {
     applyLanguage();
   }
 
-  listen('history-updated', async () => {
-    await refreshHistory();
+  listen('history-updated', () => {
+    scheduleHistoryRefresh();
   });
 
   listen('settings-updated', async () => {
@@ -456,22 +493,76 @@ async function init() {
   });
 
   listen('update-check-result', (e) => {
+    const wasAvailable = !!updateInfo?.available;
     updateInfo = e.payload;
     checkingUpdate = false;
-    render();
+    // An automatic "no updates" result must not rebuild the whole list.
+    if (updateInfo?.available || wasAvailable) render();
   });
 
   listen('window-shown', () => {
-    const appEl = document.getElementById('app');
-    if (!appEl) return;
-    appEl.classList.remove('animate-show');
-    void appEl.offsetWidth;
-    appEl.classList.add('animate-show');
-    setTimeout(() => appEl.classList.remove('animate-show'), 200);
+    playWindowShowAnimation();
+    refreshVisibleTimes();
   });
 
   setupImageObserver();
+  startTimeTicker();
   render();
+}
+
+function playWindowShowAnimation() {
+  const appEl = document.getElementById('app');
+  if (!appEl) return;
+
+  if (windowAnimationTimer) {
+    clearTimeout(windowAnimationTimer);
+    windowAnimationTimer = null;
+  }
+  if (windowAnimationEnd) {
+    appEl.removeEventListener('animationend', windowAnimationEnd);
+    windowAnimationEnd = null;
+  }
+
+  appEl.classList.remove('animate-show');
+  void appEl.offsetWidth;
+  appEl.classList.add('animate-show');
+
+  const cleanup = () => {
+    appEl.classList.remove('animate-show');
+    if (windowAnimationEnd) {
+      appEl.removeEventListener('animationend', windowAnimationEnd);
+      windowAnimationEnd = null;
+    }
+    if (windowAnimationTimer) {
+      clearTimeout(windowAnimationTimer);
+      windowAnimationTimer = null;
+    }
+  };
+
+  windowAnimationEnd = (event) => {
+    if (event.target === appEl && event.animationName === 'windowFadeIn') cleanup();
+  };
+  appEl.addEventListener('animationend', windowAnimationEnd);
+  // Fallback if the animation is disabled by the OS.
+  windowAnimationTimer = setTimeout(cleanup, 400);
+}
+
+function refreshVisibleTimes() {
+  if (!history.length) return;
+  const byId = new Map(history.map(item => [item.id, item]));
+  document.querySelectorAll('.clip-card[data-id]').forEach(card => {
+    const item = byId.get(Number(card.dataset.id));
+    const timeEl = card.querySelector('.card-time');
+    if (!item || !timeEl) return;
+    const next = formatTime(item.time);
+    if (timeEl.textContent !== next) timeEl.textContent = next;
+  });
+}
+
+function startTimeTicker() {
+  if (timeTicker) return;
+  // Relative timestamps update in place; the list is not re-rendered on a tick.
+  timeTicker = setInterval(refreshVisibleTimes, 30000);
 }
 
 // ─── Утилиты ───────────────────────────────────────────────────
@@ -560,7 +651,12 @@ function getDisplayItems() {
 function showToast(msg) {
   toast = msg;
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast = null; render(); }, 2000);
+  toastTimer = setTimeout(() => {
+    toast = null;
+    // Remove only the toast node; a full list render on a timer causes jitter.
+    const toastEl = document.querySelector('.toast');
+    if (toastEl) toastEl.remove();
+  }, 2000);
   render();
 }
 
@@ -829,6 +925,18 @@ function render() {
   const items = getDisplayItems();
   const allTags = getAllTags();
 
+  const prevBottomScroll = document.querySelector('.bottom-scroll');
+  const prevRightScroll = document.querySelector('.right-scroll');
+  const activeEl = document.activeElement;
+  const searchFocus = activeEl && activeEl.classList?.contains('search-input')
+    ? { start: activeEl.selectionStart, end: activeEl.selectionEnd }
+    : null;
+  const viewState = {
+    bottomScrollLeft: prevBottomScroll ? prevBottomScroll.scrollLeft : 0,
+    rightScrollTop: prevRightScroll ? prevRightScroll.scrollTop : 0,
+    searchFocus,
+  };
+
   if (activeTag && !allTags.includes(activeTag)) activeTag = null;
 
   const pinned = history.filter(i => i.pinned).length;
@@ -919,6 +1027,31 @@ function render() {
 
   bindMainEvents();
   observeImages();
+  restoreViewState(viewState);
+}
+
+function restoreViewState(state) {
+  const bottom = document.querySelector('.bottom-scroll');
+  if (bottom && state.bottomScrollLeft) bottom.scrollLeft = state.bottomScrollLeft;
+
+  const right = document.querySelector('.right-scroll');
+  if (right && state.rightScrollTop) right.scrollTop = state.rightScrollTop;
+
+  const input = document.querySelector('.search-input');
+  if (!input) return;
+
+  if (state.searchFocus) {
+    input.focus({ preventScroll: true });
+    try {
+      input.setSelectionRange(state.searchFocus.start, state.searchFocus.end);
+    } catch { /* selection is not supported for some input types */ }
+    return;
+  }
+
+  if (!initialFocusDone && !editDialog && !previewState && !confirmDialog) {
+    input.focus({ preventScroll: true });
+    initialFocusDone = true;
+  }
 }
 
 function renderTagFilterBar(allTags) {
@@ -959,11 +1092,12 @@ function renderItemMeta(item) {
 }
 
 function cardActionButtons(item) {
+  const deleteLabel = escapeAttr(t('card.delete'));
   return `
     <button class="card-action-btn" data-action="preview" title="${escapeAttr(t('card.preview'))}">👁</button>
     <button class="card-action-btn" data-action="edit" title="${escapeAttr(t('card.edit'))}">✏️</button>
     <button class="card-action-btn ${item.pinned ? 'pin-active' : ''}" data-action="pin" title="${escapeAttr(item.pinned ? t('card.unpin') : t('card.pin'))}">📌</button>
-    <button class="card-action-btn" data-action="delete" title="${escapeAttr(t('card.delete'))}">✕</button>
+    <button class="card-action-btn delete-btn" data-action="delete" aria-label="${deleteLabel}" title="${deleteLabel}">✕</button>
   `;
 }
 
@@ -1384,7 +1518,6 @@ function bindMainEvents() {
       if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
       searchDebounceTimer = setTimeout(() => render(), 200);
     });
-    if (!editDialog && !previewState && !confirmDialog) input.focus();
   }
 
   const clearBtn = document.querySelector('.search-clear');
