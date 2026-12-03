@@ -11,6 +11,7 @@ use tauri::{
     WindowEvent,
 };
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
+use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
 
 mod models;
 mod commands;
@@ -731,9 +732,18 @@ fn start_clipboard_watcher(app: AppHandle) {
         let mut clipboard_fail_count: u32 = 0; // 连续失败计数
         let mut last_clipboard_err_logged = false;
         let mut img_err_count: u32 = 0; // 图片读取错误计数
+        let mut last_seq: Option<u32> = None;
 
         loop {
             std::thread::sleep(Duration::from_millis(1000));
+
+            // The clipboard is unchanged between writes. Without this guard the
+            // watcher treats the same image as a fresh copy every second, bumps
+            // its timestamp and forces a full frontend re-render (visible flicker).
+            let seq = unsafe { GetClipboardSequenceNumber() };
+            if last_seq == Some(seq) {
+                continue;
+            }
 
             let mut clipboard = match arboard::Clipboard::new() {
                 Ok(cb) => {
@@ -753,6 +763,7 @@ fn start_clipboard_watcher(app: AppHandle) {
                     continue;
                 }
             };
+            last_seq = Some(seq);
 
             // 检查文字（注意：不能用 continue 跳过图片检查）
             let mut text_processed = false;
