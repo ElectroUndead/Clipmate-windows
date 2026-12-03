@@ -532,7 +532,7 @@ pub async fn check_for_update() -> UpdateCheckResult {
                             current_version: current,
                             latest_version: None,
                             download_url: None,
-                            error: Some("Нет данных о тегах".into()),
+                            error: Some("Не найдено ни одной версии".into()),
                         },
                     }
                 }

@@ -118,6 +118,7 @@ const I18N = {
     'preview.note': 'Заметка',
     'preview.tags': 'Теги',
     'preview.imageAlt': 'Изображение из буфера обмена',
+    'preview.imageSize': 'Изображение ({width}×{height})',
     'preview.loading': 'Загружаем изображение…',
     'preview.loadFailed': 'Не удалось загрузить изображение',
     'preview.chars': '{n} {word}',
@@ -237,6 +238,7 @@ const I18N = {
     'preview.note': '备注',
     'preview.tags': '标签',
     'preview.imageAlt': '剪贴板图片',
+    'preview.imageSize': '图片（{width}×{height}）',
     'preview.loading': '正在加载图片...',
     'preview.loadFailed': '图片加载失败',
     'preview.chars': '{n} 个字符',
@@ -500,7 +502,11 @@ function typeLabel(item) {
 }
 
 function getContentText(item) {
-  return item.content.type === 'text' ? item.content.content : item.content.preview;
+  if (item.content.type === 'text') return item.content.content;
+  const preview = item.content.preview || '';
+  const size = /\((\d+)x(\d+)\)/.exec(preview);
+  if (size) return t('preview.imageSize', { width: size[1], height: size[2] });
+  return preview;
 }
 
 function getContentPreview(item) {
