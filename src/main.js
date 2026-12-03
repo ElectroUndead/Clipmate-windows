@@ -1151,18 +1151,32 @@ function reconcileCardList(container, items, isRight) {
     if (el.classList.contains('clip-card')) existing.set(Number(el.dataset.id), el);
   }
 
-  const fragment = document.createDocumentFragment();
+  // Patch the list in place. Moving every card through replaceChildren()
+  // detaches and repaints each <img>, which looks like flicker on any
+  // clipboard event. Only new, changed or reordered cards touch the DOM.
+  let next = container.firstChild;
   for (const item of items) {
     const signature = cardSignature(item);
     let card = existing.get(item.id);
-    if (!card || card.dataset.sig !== signature) {
+    if (card && card.dataset.sig !== signature) {
+      if (card === next) next = next.nextSibling;
+      card.remove();
+      existing.delete(item.id);
+      card = null;
+    }
+    if (!card) {
       card = createCardElement(item, isRight);
       card.dataset.sig = signature;
     }
     updateCardChrome(card, item);
-    fragment.appendChild(card);
+    if (card === next) {
+      next = next.nextSibling;
+    } else if (next || card !== container.lastElementChild) {
+      container.insertBefore(card, next);
+    }
+    existing.delete(item.id);
   }
-  container.replaceChildren(fragment);
+  for (const card of existing.values()) card.remove();
 }
 
 function restoreViewState(state) {
