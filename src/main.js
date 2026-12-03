@@ -331,44 +331,82 @@ let initialFocusDone = false;
 let windowAnimationTimer = null;
 let windowAnimationEnd = null;
 
-// ─── LRU-кэш миниатюр ──────────────────────────────────────────
-
-const THUMB_CACHE_MAX = 30;
+// ─── Кэш миниатюр и полноразмерных картинок ───────────────────
+// Thumbnails are small and kept for the whole session so a render never
+// requests the same image again.
 const thumbCache = new Map();
+const thumbRequests = new Map();
 
 function getCachedThumb(id) {
-  if (thumbCache.has(id)) {
-    const val = thumbCache.get(id);
-    thumbCache.delete(id);
-    thumbCache.set(id, val);
-    return val;
-  }
-  return null;
+  return thumbCache.get(id) || null;
 }
 
 function setCachedThumb(id, dataUrl) {
-  if (thumbCache.has(id)) thumbCache.delete(id);
-  thumbCache.set(id, dataUrl);
-  while (thumbCache.size > THUMB_CACHE_MAX) {
-    const oldest = thumbCache.keys().next().value;
-    thumbCache.delete(oldest);
-  }
+  if (dataUrl) thumbCache.set(id, dataUrl);
 }
 
-function clearThumbCache() {
-  thumbCache.clear();
-}
-
-// Full-size previews are cached separately and kept small.
+// Full-size previews are much heavier; only a few are kept in memory.
 const FULL_IMAGE_CACHE_MAX = 5;
 const fullImageCache = new Map();
+const fullImageRequests = new Map();
 
 function setCachedFullImage(id, dataUrl) {
+  if (!dataUrl) return;
   if (fullImageCache.has(id)) fullImageCache.delete(id);
   fullImageCache.set(id, dataUrl);
   while (fullImageCache.size > FULL_IMAGE_CACHE_MAX) {
     fullImageCache.delete(fullImageCache.keys().next().value);
   }
+}
+
+function invalidateImageCaches(ids) {
+  const list = Array.isArray(ids) ? ids : [ids];
+  for (const id of list) {
+    thumbCache.delete(id);
+    fullImageCache.delete(id);
+    thumbRequests.delete(id);
+    fullImageRequests.delete(id);
+  }
+}
+
+function pruneImageCaches(keepIds) {
+  const keep = keepIds instanceof Set ? keepIds : new Set(keepIds);
+  for (const id of [...thumbCache.keys()]) {
+    if (!keep.has(id)) thumbCache.delete(id);
+  }
+  for (const id of [...fullImageCache.keys()]) {
+    if (!keep.has(id)) fullImageCache.delete(id);
+  }
+}
+
+function fetchThumbnail(id) {
+  if (thumbCache.has(id)) return Promise.resolve(thumbCache.get(id));
+  if (thumbRequests.has(id)) return thumbRequests.get(id);
+
+  const request = invoke('get_thumbnail_data_url', { itemId: id })
+    .then((dataUrl) => {
+      if (history.some(item => item.id === id)) setCachedThumb(id, dataUrl);
+      return dataUrl;
+    })
+    .finally(() => { thumbRequests.delete(id); });
+
+  thumbRequests.set(id, request);
+  return request;
+}
+
+function fetchFullImage(id) {
+  if (fullImageCache.has(id)) return Promise.resolve(fullImageCache.get(id));
+  if (fullImageRequests.has(id)) return fullImageRequests.get(id);
+
+  const request = invoke('get_image_data_url', { itemId: id })
+    .then((dataUrl) => {
+      if (history.some(item => item.id === id)) setCachedFullImage(id, dataUrl);
+      return dataUrl;
+    })
+    .finally(() => { fullImageRequests.delete(id); });
+
+  fullImageRequests.set(id, request);
+  return request;
 }
 
 // ─── Поиск с задержкой ─────────────────────────────────────────
@@ -378,10 +416,16 @@ let searchDebounceTimer = null;
 // ─── IntersectionObserver (ленивая загрузка) ───────────────────
 
 let imageObserver = null;
+let imageObserverRoot = null;
+let observedImages = new WeakSet();
 
 function setupImageObserver() {
+  const root = document.querySelector('.bottom-scroll') || document.querySelector('.right-scroll') || null;
+  if (imageObserver && imageObserverRoot === root) return;
   if (imageObserver) imageObserver.disconnect();
 
+  imageObserverRoot = root;
+  observedImages = new WeakSet();
   imageObserver = new IntersectionObserver((entries) => {
     const toLoad = [];
     for (const entry of entries) {
@@ -395,7 +439,7 @@ function setupImageObserver() {
       loadThumbnails(toLoad);
     }
   }, {
-    root: document.querySelector('.bottom-scroll') || document.querySelector('.right-scroll') || null,
+    root,
     rootMargin: '200px',
     threshold: 0,
   });
@@ -433,6 +477,7 @@ async function refreshHistory() {
     const next = normalizeHistory(await invoke('get_history'));
     const changed = JSON.stringify(next) !== JSON.stringify(history);
     history = next;
+    pruneImageCaches(next.map(item => item.id));
     syncOpenDialogs();
     if (changed) render();
   } catch (e) {
@@ -503,9 +548,13 @@ async function init() {
   listen('window-shown', () => {
     playWindowShowAnimation();
     refreshVisibleTimes();
+    if (!showSettings && !editDialog && !previewState && !confirmDialog) {
+      focusMainView();
+    }
   });
 
   setupImageObserver();
+  setupDelegatedEvents();
   startTimeTicker();
   render();
 }
@@ -691,8 +740,8 @@ async function handlePin(itemId) {
 async function handleDelete(itemId) {
   try {
     history = normalizeHistory(await invoke('delete_item', { itemId }));
-    clearThumbCache();
-    fullImageCache.delete(itemId);
+    invalidateImageCaches(itemId);
+    pruneImageCaches(history.map(item => item.id));
     syncOpenDialogs();
     render();
   } catch (e) { console.error(e); }
@@ -706,8 +755,7 @@ async function handleClear() {
       confirmDialog = null;
       try {
         history = normalizeHistory(await invoke('clear_history'));
-        clearThumbCache();
-        fullImageCache.clear();
+        pruneImageCaches(history.map(item => item.id));
         editDialog = null;
         previewState = null;
         render();
@@ -794,6 +842,7 @@ function openEditDialog(id) {
 function closeEditDialog() {
   editDialog = null;
   render();
+  focusMainView();
 }
 
 function focusTagInput() {
@@ -859,8 +908,7 @@ function openPreview(id) {
 
 async function loadPreviewImage(id) {
   try {
-    const src = await invoke('get_image_data_url', { itemId: id });
-    setCachedFullImage(id, src);
+    const src = await fetchFullImage(id);
     if (previewState && previewState.id === id) {
       previewState.imageSrc = src;
       previewState.loading = false;
@@ -886,6 +934,7 @@ async function loadPreviewImage(id) {
 function closePreview() {
   previewState = null;
   render();
+  focusMainView();
 }
 
 // ─── Запись горячих клавиш ─────────────────────────────────────
@@ -927,6 +976,7 @@ function render() {
 
   const prevBottomScroll = document.querySelector('.bottom-scroll');
   const prevRightScroll = document.querySelector('.right-scroll');
+  const prevCardList = prevBottomScroll || prevRightScroll;
   const activeEl = document.activeElement;
   const searchFocus = activeEl && activeEl.classList?.contains('search-input')
     ? { start: activeEl.selectionStart, end: activeEl.selectionEnd }
@@ -997,13 +1047,9 @@ function render() {
             <span>${searchText || activeTag || activeTab !== 'all' ? t('empty.noResults') : t('empty.noHistory')}</span>
           </div>
         ` : isRight ? `
-          <div class="right-scroll">
-            ${items.map(i => renderRightCard(i)).join('')}
-          </div>
+          <div class="right-scroll"></div>
         ` : `
-          <div class="bottom-scroll">
-            ${items.map(i => renderBottomCard(i)).join('')}
-          </div>
+          <div class="bottom-scroll"></div>
         `}
       </div>
 
@@ -1025,9 +1071,98 @@ function render() {
     ${previewState ? renderPreviewDialog() : ''}
   `;
 
+  let cardList = document.querySelector('.right-scroll, .bottom-scroll');
+  const wantedListClass = isRight ? 'right-scroll' : 'bottom-scroll';
+  if (cardList && prevCardList && items.length > 0
+      && prevCardList.classList.contains(wantedListClass)
+      && cardList.classList.contains(wantedListClass)) {
+    // Reuse the existing list container together with all card/img nodes.
+    cardList.replaceWith(prevCardList);
+    cardList = prevCardList;
+  }
+  if (cardList && items.length > 0) {
+    reconcileCardList(cardList, items, isRight);
+  }
+
   bindMainEvents();
   observeImages();
   restoreViewState(viewState);
+}
+
+function hashString(value) {
+  let hash = 5381;
+  for (let i = 0; i < value.length; i++) {
+    hash = ((hash << 5) + hash) ^ value.charCodeAt(i);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function cardSignature(item) {
+  const raw = item.content.type === 'text' ? item.content.content : item.content.preview;
+  const text = raw || '';
+  return hashString([
+    item.id,
+    currentLang(),
+    getContentType(item),
+    itemTags(item).join('\u001f'),
+    itemNote(item),
+    text.length,
+    text.slice(0, 120),
+  ].join('\u001e'));
+}
+
+function createCardElement(item, isRight) {
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = (isRight ? renderRightCard(item) : renderBottomCard(item)).trim();
+  return wrapper.firstElementChild;
+}
+
+function hydrateCardImage(card, item) {
+  const img = card.querySelector('[data-image-id]');
+  if (!img) return;
+  const cached = getCachedThumb(item.id);
+  if (!cached) return;
+  img.src = cached;
+  img.style.opacity = '1';
+  img.removeAttribute('data-image-id');
+}
+
+function updateCardChrome(card, item) {
+  card.classList.toggle('selected', item.id === selectedId);
+
+  const timeEl = card.querySelector('.card-time');
+  const nextTime = formatTime(item.time);
+  if (timeEl && timeEl.textContent !== nextTime) timeEl.textContent = nextTime;
+
+  const pinBtn = card.querySelector('.card-action-btn[data-action="pin"]');
+  if (pinBtn) {
+    pinBtn.classList.toggle('pin-active', item.pinned);
+    const label = item.pinned ? t('card.unpin') : t('card.pin');
+    pinBtn.title = label;
+    pinBtn.setAttribute('aria-label', label);
+  }
+
+  hydrateCardImage(card, item);
+}
+
+function reconcileCardList(container, items, isRight) {
+  const existing = new Map();
+  for (const el of container.children) {
+    if (el.classList.contains('clip-card')) existing.set(Number(el.dataset.id), el);
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (const item of items) {
+    const signature = cardSignature(item);
+    let card = existing.get(item.id);
+    if (!card || card.dataset.sig !== signature) {
+      card = createCardElement(item, isRight);
+      card.dataset.sig = signature;
+    }
+    updateCardChrome(card, item);
+    fragment.appendChild(card);
+  }
+  container.replaceChildren(fragment);
 }
 
 function restoreViewState(state) {
@@ -1049,7 +1184,7 @@ function restoreViewState(state) {
   }
 
   if (!initialFocusDone && !editDialog && !previewState && !confirmDialog) {
-    input.focus({ preventScroll: true });
+    focusMainView();
     initialFocusDone = true;
   }
 }
@@ -1118,7 +1253,7 @@ function renderBottomCard(item) {
         ${isImage ? `
           <img class="card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
-               onload="this.style.opacity=1" style="opacity:0.3;transition:opacity 0.2s" />
+               onload="this.style.opacity=1" style="${cachedSrc ? 'opacity:1' : 'opacity:0.25;transition:opacity 0.2s'}" />
           <div class="card-image-placeholder" style="display:none">🖼</div>
         ` : `
           <div class="card-text">${escapeHtml(getContentPreview(item))}</div>
@@ -1146,7 +1281,7 @@ function renderRightCard(item) {
         ${isImage ? `
           <img class="right-card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
-               onload="this.style.opacity=1" style="opacity:0.3;transition:opacity 0.2s" />
+               onload="this.style.opacity=1" style="${cachedSrc ? 'opacity:1' : 'opacity:0.25;transition:opacity 0.2s'}" />
           <div class="right-card-image-placeholder" style="display:none;width:56px;height:56px;min-width:56px;align-items:center;justify-content:center;background:var(--card-bg);border-radius:6px;color:var(--text-tertiary);font-size:16px">🖼</div>
         ` : ''}
         <div class="right-card-body">
@@ -1426,9 +1561,13 @@ function renderPreviewDialog() {
 // ─── Ленивая загрузка изображений ─────────────────────────────
 
 function observeImages() {
-  if (!imageObserver) setupImageObserver();
+  setupImageObserver();
   const elements = document.querySelectorAll('[data-image-id]');
-  elements.forEach(el => imageObserver.observe(el));
+  elements.forEach(el => {
+    if (observedImages.has(el)) return;
+    observedImages.add(el);
+    imageObserver.observe(el);
+  });
 }
 
 async function loadThumbnails(items) {
@@ -1437,15 +1576,14 @@ async function loadThumbnails(items) {
     const batch = items.slice(i, i + BATCH_SIZE);
     const results = await Promise.allSettled(
       batch.map(async ({ el, id }) => {
-        const dataUrl = await invoke('get_thumbnail_data_url', { itemId: id });
+        const dataUrl = await fetchThumbnail(id);
         return { el, id, dataUrl };
       })
     );
 
     for (const result of results) {
       if (result.status === 'fulfilled') {
-        const { el, id, dataUrl } = result.value;
-        setCachedThumb(id, dataUrl);
+        const { el, dataUrl } = result.value;
         if (document.contains(el)) {
           el.src = dataUrl;
           el.style.opacity = '1';
@@ -1453,6 +1591,7 @@ async function loadThumbnails(items) {
         }
       } else {
         const { el } = batch[results.indexOf(result)];
+        observedImages.delete(el);
         if (document.contains(el)) {
           el.style.display = 'none';
           const placeholder = el.nextElementSibling;
@@ -1508,6 +1647,59 @@ function closeSettings() {
   settingsError = '';
   showSettings = false;
   render();
+  focusMainView();
+}
+
+function focusMainView() {
+  const app = document.getElementById('app');
+  if (!app) return;
+  if (app.getAttribute('tabindex') !== '-1') app.setAttribute('tabindex', '-1');
+  app.focus({ preventScroll: true });
+}
+
+function setupDelegatedEvents() {
+  const app = document.getElementById('app');
+  if (!app || app.dataset.delegated === '1') return;
+  app.dataset.delegated = '1';
+
+  app.addEventListener('click', (e) => {
+    const tag = e.target.closest?.('.tag-pill.clickable');
+    if (tag) {
+      e.stopPropagation();
+      activeTag = decodeURIComponent(tag.dataset.tag);
+      render();
+      return;
+    }
+
+    const actionBtn = e.target.closest?.('.card-action-btn');
+    if (actionBtn) {
+      e.stopPropagation();
+      const card = actionBtn.closest('.clip-card');
+      const id = card ? Number(card.dataset.id) : NaN;
+      if (Number.isNaN(id)) return;
+      const action = actionBtn.dataset.action;
+      if (action === 'pin') handlePin(id);
+      else if (action === 'delete') handleDelete(id);
+      else if (action === 'edit') openEditDialog(id);
+      else if (action === 'preview') openPreview(id);
+      return;
+    }
+
+    const card = e.target.closest?.('.clip-card');
+    if (!card) return;
+    const id = Number(card.dataset.id);
+    document.querySelectorAll('.clip-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+    selectedId = id;
+    focusMainView();
+  });
+
+  app.addEventListener('dblclick', (e) => {
+    if (e.target.closest?.('.card-action-btn') || e.target.closest?.('.tag-pill.clickable')) return;
+    const card = e.target.closest?.('.clip-card');
+    if (!card) return;
+    handlePaste(Number(card.dataset.id));
+  });
 }
 
 function bindMainEvents() {
@@ -1544,49 +1736,10 @@ function bindMainEvents() {
     });
   });
 
-  // Cards
-  document.querySelectorAll('.clip-card').forEach(el => {
-    const id = parseInt(el.dataset.id);
-
-    el.addEventListener('click', (e) => {
-      if (e.target.closest('.card-action-btn') || e.target.closest('.right-card-actions button')) return;
-      if (e.target.closest('.tag-pill.clickable')) return;
-      document.querySelectorAll('.clip-card').forEach(c => c.classList.remove('selected'));
-      el.classList.add('selected');
-      selectedId = id;
-    });
-
-    el.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.card-action-btn') || e.target.closest('.right-card-actions button')) return;
-      if (e.target.closest('.tag-pill.clickable')) return;
-      handlePaste(id);
-    });
-
-    el.querySelectorAll('.card-action-btn, .right-card-actions button').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const action = btn.dataset.action;
-        if (action === 'pin') handlePin(id);
-        if (action === 'delete') handleDelete(id);
-        if (action === 'edit') openEditDialog(id);
-        if (action === 'preview') openPreview(id);
-      });
-    });
-  });
-
-  // Clickable tag pills on cards
-  document.querySelectorAll('.tag-pill.clickable').forEach(el => {
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      activeTag = decodeURIComponent(el.dataset.tag);
-      render();
-    });
-    el.addEventListener('dblclick', (e) => e.stopPropagation());
-  });
-
   // Horizontal wheel scrolling in bottom layout
   const bottomScroll = document.querySelector('.bottom-scroll');
-  if (bottomScroll) {
+  if (bottomScroll && bottomScroll.dataset.wheelBound !== '1') {
+    bottomScroll.dataset.wheelBound = '1';
     bottomScroll.addEventListener('wheel', (e) => {
       e.preventDefault();
       bottomScroll.scrollBy({ left: e.deltaY, behavior: 'auto' });
@@ -1811,8 +1964,9 @@ function setupKeyboardNav() {
 
     if (recordingTarget) return;
 
-    const tagName = e.target?.tagName;
-    if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') return;
+    const target = e.target;
+    const tagName = target?.tagName;
+    if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target?.isContentEditable) return;
 
     // In-app shortcuts: Ctrl+, or Ctrl+Shift+S opens settings
     if (e.ctrlKey && e.key === ',') {
@@ -1829,55 +1983,46 @@ function setupKeyboardNav() {
     const items = getDisplayItems();
     if (items.length === 0) return;
 
-    const isRight = settings.layout === 'right';
-    const prevKey = isRight ? 'ArrowUp' : 'ArrowLeft';
-    const nextKey = isRight ? 'ArrowDown' : 'ArrowRight';
+    const isPrev = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
+    const isNext = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+    const isInteractive = !!target?.closest?.('button, a, [role="button"]');
 
-    if (e.key === prevKey) {
+    const selectByOffset = (offset) => {
       e.preventDefault();
       const idx = items.findIndex(i => i.id === selectedId);
       let newIdx;
-      if (idx > 0) newIdx = idx - 1;
-      else if (idx === -1 && items.length > 0) newIdx = 0;
-      else newIdx = items.length - 1;
+      if (idx === -1) newIdx = offset < 0 ? items.length - 1 : 0;
+      else newIdx = (idx + offset + items.length) % items.length;
       selectedId = items[newIdx].id;
-      document.querySelectorAll('.clip-card').forEach(c => c.classList.remove('selected'));
-      const newEl = document.querySelector(`.clip-card[data-id="${selectedId}"]`);
-      if (newEl) newEl.classList.add('selected');
+      document.querySelectorAll('.clip-card').forEach(c => c.classList.toggle('selected', Number(c.dataset.id) === selectedId));
       scrollToSelected();
+    };
+
+    if (isPrev) {
+      selectByOffset(-1);
       return;
     }
 
-    if (e.key === nextKey) {
-      e.preventDefault();
-      const idx = items.findIndex(i => i.id === selectedId);
-      let newIdx;
-      if (idx < items.length - 1) newIdx = idx + 1;
-      else if (idx === -1 && items.length > 0) newIdx = 0;
-      else newIdx = 0;
-      selectedId = items[newIdx].id;
-      document.querySelectorAll('.clip-card').forEach(c => c.classList.remove('selected'));
-      const newEl = document.querySelector(`.clip-card[data-id="${selectedId}"]`);
-      if (newEl) newEl.classList.add('selected');
-      scrollToSelected();
+    if (isNext) {
+      selectByOffset(1);
       return;
     }
 
     // Space opens preview for the selected item
-    if (e.key === ' ' && selectedId) {
+    if (e.key === ' ' && selectedId && !isInteractive) {
       e.preventDefault();
       openPreview(selectedId);
       return;
     }
 
     // E edits tags and note for the selected item
-    if ((e.key === 'e' || e.key === 'E') && selectedId) {
+    if ((e.key === 'e' || e.key === 'E') && selectedId && !isInteractive) {
       e.preventDefault();
       openEditDialog(selectedId);
       return;
     }
 
-    if (e.key === 'Enter' && selectedId) {
+    if (e.key === 'Enter' && selectedId && !isInteractive) {
       e.preventDefault();
       handlePaste(selectedId);
       return;

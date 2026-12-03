@@ -48,6 +48,8 @@ html, body {
   will-change: opacity, transform;
 }
 
+#app:focus { outline: none; }
+
 @keyframes windowFadeIn {
   from {
     opacity: 0.85;
