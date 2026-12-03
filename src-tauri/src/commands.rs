@@ -127,7 +127,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
 
     // 更新 autolaunch 状态 + 托盘菜单文字
     {
-        let label = if new_settings.auto_start { "开机启动 ✓" } else { "开机启动" };
+        let label = if new_settings.auto_start { "Автозапуск ✓" } else { "Автозапуск" };
         // 更新 AppState 中的菜单文字
         if let Ok(mut text) = state.autostart_menu_text.lock() {
             *text = label.to_string();
@@ -182,6 +182,47 @@ pub fn pin_item(item_id: i64, state: State<'_, AppState>) -> Result<Vec<ClipItem
     Ok(history.clone())
 }
 
+/// Обновляет теги и заметку элемента, сохраняя историю на диск.
+#[tauri::command]
+pub fn update_item(
+    item_id: i64,
+    tags: Option<Vec<String>>,
+    note: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Vec<ClipItem>, String> {
+    let mut history = state.history.lock().map_err(|e| e.to_string())?;
+    let item = history
+        .iter_mut()
+        .find(|i| i.id == item_id)
+        .ok_or("Элемент не найден")?;
+
+    if let Some(tags) = tags {
+        let mut cleaned: Vec<String> = Vec::new();
+        for tag in tags {
+            let tag = tag.trim();
+            if tag.is_empty() {
+                continue;
+            }
+            let tag: String = tag.chars().take(40).collect();
+            if !cleaned.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
+                cleaned.push(tag);
+            }
+            if cleaned.len() >= 20 {
+                break;
+            }
+        }
+        item.tags = cleaned;
+    }
+
+    if let Some(note) = note {
+        let trimmed = note.trim();
+        item.note = if trimmed.is_empty() { None } else { Some(trimmed.to_string()) };
+    }
+
+    save_history(&history);
+    Ok(history.clone())
+}
+
 #[tauri::command]
 pub fn clear_history(state: State<'_, AppState>) -> Result<Vec<ClipItem>, String> {
     let mut history = state.history.lock().map_err(|e| e.to_string())?;
@@ -202,7 +243,7 @@ pub fn clear_history(state: State<'_, AppState>) -> Result<Vec<ClipItem>, String
 pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let history = state.history.lock().map_err(|e| e.to_string())?;
     let item = history.iter().find(|i| i.id == item_id)
-        .ok_or("Item not found")?
+        .ok_or("Элемент не найден")?
         .clone();
     drop(history);
 
@@ -218,9 +259,9 @@ pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> R
             } else {
                 path.replace('\\', "/")
             };
-            let data = fs::read(&file_path).map_err(|e| format!("读取图片失败: {} (path={})", e, file_path))?;
+            let data = fs::read(&file_path).map_err(|e| format!("Не удалось прочитать изображение: {} (путь={})", e, file_path))?;
             // 解码 PNG 为 RGBA 像素数据
-            let img = image::load_from_memory(&data).map_err(|e| format!("解码图片失败: {}", e))?;
+            let img = image::load_from_memory(&data).map_err(|e| format!("Не удалось декодировать изображение: {}", e))?;
             let rgba = img.to_rgba8();
             let (w, h) = rgba.dimensions();
             let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
@@ -248,7 +289,7 @@ pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> R
 pub fn copy_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let history = state.history.lock().map_err(|e| e.to_string())?;
     let item = history.iter().find(|i| i.id == item_id)
-        .ok_or("Item not found")?
+        .ok_or("Элемент не найден")?
         .clone();
     drop(history);
 
@@ -263,8 +304,8 @@ pub fn copy_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Re
             } else {
                 path.replace('\\', "/")
             };
-            let data = fs::read(&file_path).map_err(|e| format!("读取图片失败: {} (path={})", e, file_path))?;
-            let img = image::load_from_memory(&data).map_err(|e| format!("解码图片失败: {}", e))?;
+            let data = fs::read(&file_path).map_err(|e| format!("Не удалось прочитать изображение: {} (путь={})", e, file_path))?;
+            let img = image::load_from_memory(&data).map_err(|e| format!("Не удалось декодировать изображение: {}", e))?;
             let rgba = img.to_rgba8();
             let (w, h) = rgba.dimensions();
             let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
@@ -290,9 +331,9 @@ pub fn get_image_data_url(item_id: i64) -> Result<String, String> {
     let dir = images_dir();
     let path = dir.join(format!("{}.png", item_id));
     if !path.exists() {
-        return Err(format!("图片 {} 不存在", item_id));
+        return Err(format!("Изображение {} не найдено", item_id));
     }
-    let data = fs::read(&path).map_err(|e| format!("读取图片失败: {}", e))?;
+    let data = fs::read(&path).map_err(|e| format!("Не удалось прочитать изображение: {}", e))?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(&data);
     Ok(format!("data:image/png;base64,{}", b64))
 }
@@ -310,11 +351,11 @@ pub fn get_thumbnail_data_url(item_id: i64) -> Result<String, String> {
         if orig_path.exists() {
             (orig_path, false)
         } else {
-            return Err(format!("图片 {} 不存在", item_id));
+            return Err(format!("Изображение {} не найдено", item_id));
         }
     };
 
-    let data = fs::read(&path).map_err(|e| format!("读取{}失败: {}", if is_thumb { "缩略图" } else { "图片" }, e))?;
+    let data = fs::read(&path).map_err(|e| format!("Не удалось прочитать {}: {}", if is_thumb { "миниатюру" } else { "изображение" }, e))?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(&data);
     Ok(format!("data:image/png;base64,{}", b64))
 }
@@ -412,7 +453,7 @@ pub fn set_autostart(enable: bool, app: AppHandle, state: State<'_, AppState>) -
     }
     // 同步更新托盘菜单文字
     {
-        let label = if enable { "开机启动 ✓" } else { "开机启动" };
+        let label = if enable { "Автозапуск ✓" } else { "Автозапуск" };
         if let Ok(mut text) = state.autostart_menu_text.lock() {
             *text = label.to_string();
         }
@@ -449,7 +490,7 @@ pub async fn check_for_update() -> UpdateCheckResult {
                 current_version: current,
                 latest_version: None,
                 download_url: None,
-                error: Some(format!("网络错误: {}", e)),
+                error: Some(format!("Ошибка сети: {}", e)),
             };
         }
     };
@@ -491,7 +532,7 @@ pub async fn check_for_update() -> UpdateCheckResult {
                             current_version: current,
                             latest_version: None,
                             download_url: None,
-                            error: Some("无 tag 数据".into()),
+                            error: Some("Нет данных о тегах".into()),
                         },
                     }
                 }
@@ -500,7 +541,7 @@ pub async fn check_for_update() -> UpdateCheckResult {
                     current_version: current,
                     latest_version: None,
                     download_url: None,
-                    error: Some(format!("解析失败: {}", e)),
+                    error: Some(format!("Не удалось разобрать ответ: {}", e)),
                 },
             }
         }
@@ -516,7 +557,7 @@ pub async fn check_for_update() -> UpdateCheckResult {
             current_version: current,
             latest_version: None,
             download_url: None,
-            error: Some(format!("网络连接失败: {}", e)),
+            error: Some(format!("Не удалось подключиться: {}", e)),
         },
     }
 }

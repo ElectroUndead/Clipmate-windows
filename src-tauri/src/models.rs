@@ -21,6 +21,12 @@ pub struct ClipItem {
     pub content: ClipContent,
     pub time: String,
     pub pinned: bool,
+    /// Пользовательские теги (обратная совместимость: в старых записях поля нет)
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Заметка пользователя (обратная совместимость: в старых записях поля нет)
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +50,13 @@ pub struct AppSettings {
     pub max_storage_mb: u64,       // 最大存储容量 (MB)
     #[serde(default)]
     pub version: Option<String>,   // 记录版本号
+    /// Язык интерфейса: "ru" | "zh". По умолчанию русский.
+    #[serde(default = "default_language")]
+    pub language: String,
+}
+
+fn default_language() -> String {
+    "ru".to_string()
 }
 
 impl Default for AppSettings {
@@ -59,6 +72,7 @@ impl Default for AppSettings {
             skip_update_version: None,
             max_storage_mb: 200,
             version: None,
+            language: default_language(),
         }
     }
 }
@@ -404,4 +418,62 @@ pub fn get_work_area() -> (i32, i32, i32, i32) {
 #[cfg(not(target_os = "windows"))]
 pub fn get_work_area() -> (i32, i32, i32, i32) {
     (0, 0, 1920, 1080)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_history_without_tags_and_note_deserializes() {
+        let json = r#"[
+            {
+                "id": 1,
+                "content": { "type": "text", "content": "hello" },
+                "time": "2024-01-01T00:00:00+00:00",
+                "pinned": false
+            }
+        ]"#;
+
+        let items: Vec<ClipItem> = serde_json::from_str(json).unwrap();
+        assert_eq!(items.len(), 1);
+        assert!(items[0].tags.is_empty());
+        assert!(items[0].note.is_none());
+    }
+
+    #[test]
+    fn old_settings_without_language_defaults_to_russian() {
+        let json = r#"{
+            "layout": "bottom",
+            "maxItems": 200,
+            "showStatusBar": true,
+            "theme": "dark",
+            "autoStart": false,
+            "toggleShortcut": "Ctrl+Shift+V",
+            "settingsShortcut": "Ctrl+Shift+S",
+            "skipUpdateVersion": null,
+            "maxStorageMb": 200,
+            "version": "1.2.2"
+        }"#;
+
+        let settings: AppSettings = serde_json::from_str(json).unwrap();
+        assert_eq!(settings.language, "ru");
+    }
+
+    #[test]
+    fn new_fields_roundtrip() {
+        let item = ClipItem {
+            id: 7,
+            content: ClipContent::Text { content: "note".into() },
+            time: "2024-01-01T00:00:00+00:00".into(),
+            pinned: true,
+            tags: vec!["работа".into(), "идеи".into()],
+            note: Some("Заметка".into()),
+        };
+
+        let json = serde_json::to_string(&item).unwrap();
+        let restored: ClipItem = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored.tags, item.tags);
+        assert_eq!(restored.note, item.note);
+    }
 }

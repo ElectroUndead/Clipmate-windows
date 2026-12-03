@@ -70,7 +70,7 @@ fn main() {
 
     log_msg(&format!("加载历史: {} 条, 布局: {}", history.len(), settings.layout));
 
-    let auto_start_label = if settings.auto_start { "开机启动 ✓" } else { "开机启动" };
+    let auto_start_label = if settings.auto_start { "Автозапуск ✓" } else { "Автозапуск" };
     let settings_clone = settings.clone();
 
     let state = AppState {
@@ -109,7 +109,7 @@ fn main() {
             log_msg("setup 回调开始");
 
             // 托盘菜单（安全处理，失败不 panic）
-            let show_item = match MenuItemBuilder::with_id("show", "显示 ClipMate").build(app) {
+            let show_item = match MenuItemBuilder::with_id("show", "Показать ClipMate").build(app) {
                 Ok(item) => item,
                 Err(e) => {
                     log_msg(&format!("托盘菜单项创建失败: {}", e));
@@ -123,7 +123,7 @@ fn main() {
                     return Ok(());
                 }
             };
-            let quit_item = match MenuItemBuilder::with_id("quit", "退出").build(app) {
+            let quit_item = match MenuItemBuilder::with_id("quit", "Выход").build(app) {
                 Ok(item) => item,
                 Err(e) => {
                     log_msg(&format!("托盘菜单项创建失败: {}", e));
@@ -180,7 +180,7 @@ fn main() {
                                         let enable = settings.auto_start;
                                         save_settings(&settings);
                                         // 更新托盘菜单文字
-                                        let label = if enable { "开机启动 ✓" } else { "开机启动" };
+                                        let label = if enable { "Автозапуск ✓" } else { "Автозапуск" };
                                         let _ = autostart_item.set_text(label);
                                         if let Ok(mut text) = state.autostart_menu_text.lock() {
                                             *text = label.to_string();
@@ -355,6 +355,7 @@ fn main() {
             commands::save_settings_cmd,
             commands::delete_item,
             commands::pin_item,
+            commands::update_item,
             commands::clear_history,
             commands::paste_item,
             commands::copy_item,
@@ -790,6 +791,8 @@ fn start_clipboard_watcher(app: AppHandle) {
                                         content: ClipContent::Text { content: text },
                                         time: chrono::Local::now().to_rfc3339(),
                                         pinned: false,
+                                        tags: Vec::new(),
+                                        note: None,
                                     };
                                     *next_id += 1;
                                     history.insert(0, item.clone());
@@ -860,7 +863,7 @@ fn start_clipboard_watcher(app: AppHandle) {
                         if let Ok(mut history) = state.history.lock() {
                             if let Ok(mut next_id) = state.next_id.lock() {
                                 let id = *next_id;
-                                let preview = format!("图片 ({}x{})", img_w, img_h);
+                                let preview = format!("Изображение ({}x{})", img_w, img_h);
 
                                 let file_path = images_dir().join(format!("{}.png", id));
                                 let write_ok = std::fs::write(&file_path, &png_data).is_ok();
@@ -884,6 +887,8 @@ fn start_clipboard_watcher(app: AppHandle) {
                                         },
                                         time: chrono::Local::now().to_rfc3339(),
                                         pinned: false,
+                                        tags: Vec::new(),
+                                        note: None,
                                     };
                                     *next_id += 1;
                                     history.insert(0, item);

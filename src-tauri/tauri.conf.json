@@ -44,7 +44,7 @@
     ],
     "windows": {
       "nsis": {
-        "languages": ["SimpChinese"],
+        "languages": ["Russian"],
         "displayLanguageSelector": false
       }
     }

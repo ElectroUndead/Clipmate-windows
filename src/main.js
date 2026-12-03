@@ -1,12 +1,311 @@
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
-// ─── 状态 ──────────────────────────────────────────────────────
+// ─── i18n ──────────────────────────────────────────────────────
+
+const I18N = {
+  ru: {
+    'app.title': 'ClipMate',
+
+    'time.justNow': 'только что',
+    'time.minutesAgo': '{n} мин назад',
+    'time.hoursAgo': '{n} ч назад',
+
+    'tab.all': 'Все',
+    'tab.pinned': 'Закреп.',
+    'tab.text': 'Текст',
+    'tab.link': 'Ссылки',
+    'tab.image': 'Фото',
+
+    'search.placeholder': 'Поиск по тексту, заметкам и тегам…',
+    'search.clear': 'Очистить поиск',
+    'action.clearHistory': 'Очистить историю',
+    'action.settings': 'Настройки',
+
+    'empty.noResults': 'Ничего не найдено',
+    'empty.noHistory': 'В буфере обмена пока пусто',
+
+    'status.records': '{n} {word}',
+    'status.select': 'выбор',
+    'status.paste': 'вставить',
+    'status.close': 'закрыть',
+
+    'type.link': 'Ссылка',
+    'type.image': 'Картинка',
+    'type.text': 'Текст',
+
+    'card.pin': 'Закрепить',
+    'card.unpin': 'Открепить',
+    'card.delete': 'Удалить',
+    'card.edit': 'Заметка и теги',
+    'card.preview': 'Предпросмотр',
+
+    'tags.filterLabel': 'Теги',
+    'tags.all': 'Все',
+    'tags.more': '+{n}',
+    'tags.remove': 'Удалить тег',
+    'tags.filterTitle': 'Фильтр по тегу «{tag}»',
+
+    'toast.copied': 'Скопировано',
+    'toast.cleared': 'История очищена',
+    'toast.settingsSaved': 'Настройки сохранены',
+    'toast.itemUpdated': 'Изменения сохранены',
+    'toast.copyFailed': 'Не удалось скопировать',
+    'toast.saveFailed': 'Не удалось сохранить',
+
+    'confirm.clear': 'Очистить всю историю, кроме закреплённых записей?',
+    'confirm.cancel': 'Отмена',
+    'confirm.ok': 'Очистить',
+
+    'update.newVersion': 'Доступна новая версия',
+    'update.download': 'Скачать',
+    'update.dontRemind': 'Не напоминать',
+    'update.dismiss': 'Скрыть',
+
+    'settings.title': 'Настройки',
+    'settings.group.appearance': 'Внешний вид',
+    'settings.layout': 'Расположение',
+    'settings.layout.bottom': 'Снизу',
+    'settings.layout.right': 'Справа',
+    'settings.theme': 'Тема',
+    'settings.theme.dark': 'Тёмная',
+    'settings.theme.light': 'Светлая',
+    'settings.language': 'Язык интерфейса',
+    'settings.group.general': 'Общие',
+    'settings.autostart': 'Запуск при входе в Windows',
+    'settings.showStatusBar': 'Показывать строку состояния',
+    'settings.maxItems': 'Максимум записей',
+    'settings.group.storage': 'Хранилище',
+    'settings.maxStorage': 'Лимит для изображений',
+    'settings.unlimited': 'Без ограничений',
+    'settings.usage': 'Текущий объём',
+    'settings.loading': 'Загрузка…',
+    'settings.usageValue': '{size} · {count}',
+    'settings.usageFailed': 'Не удалось получить',
+    'settings.images': '{n} {word}',
+    'settings.group.shortcuts': 'Горячие клавиши',
+    'settings.toggleShortcut': 'Показать / скрыть окно',
+    'settings.toggleShortcutDesc': 'Глобальная горячая клавиша',
+    'settings.settingsShortcut': 'Открыть настройки',
+    'settings.settingsShortcutDesc': 'Внутри приложения',
+    'settings.recording': 'Нажмите сочетание…',
+    'settings.shortcutUnset': 'Не задано',
+    'settings.about': 'О программе',
+    'settings.checking': 'Проверка…',
+    'settings.checkUpdate': 'Проверить обновления',
+    'settings.upToDate': 'У вас последняя версия ✅',
+    'settings.checkFailed': 'Не удалось проверить обновления',
+    'settings.newAvailable': 'Доступна версия v{v}',
+    'settings.goDownload': 'Скачать',
+    'settings.cancel': 'Отмена',
+    'settings.save': 'Сохранить и применить',
+
+    'edit.title': 'Заметка и теги',
+    'edit.note': 'Заметка',
+    'edit.notePlaceholder': 'Добавьте описание или комментарий…',
+    'edit.tags': 'Теги',
+    'edit.tagPlaceholder': 'Введите тег и нажмите Enter',
+    'edit.addTag': 'Добавить',
+    'edit.noTags': 'Пока нет тегов',
+    'edit.tagsHint': 'Теги можно выбрать на главном экране как фильтр',
+    'edit.cancel': 'Отмена',
+    'edit.save': 'Сохранить',
+
+    'preview.title': 'Просмотр записи',
+    'preview.copy': 'Копировать',
+    'preview.paste': 'Вставить',
+    'preview.close': 'Закрыть',
+    'preview.note': 'Заметка',
+    'preview.tags': 'Теги',
+    'preview.imageAlt': 'Изображение из буфера обмена',
+    'preview.loading': 'Загружаем изображение…',
+    'preview.loadFailed': 'Не удалось загрузить изображение',
+    'preview.chars': '{n} {word}',
+  },
+  zh: {
+    'app.title': 'ClipMate',
+
+    'time.justNow': '刚刚',
+    'time.minutesAgo': '{n}分钟前',
+    'time.hoursAgo': '{n}小时前',
+
+    'tab.all': '全部',
+    'tab.pinned': '固定',
+    'tab.text': '文字',
+    'tab.link': '链接',
+    'tab.image': '图片',
+
+    'search.placeholder': '搜索剪贴板...',
+    'search.clear': '清除搜索',
+    'action.clearHistory': '清空历史',
+    'action.settings': '设置',
+
+    'empty.noResults': '没有匹配的结果',
+    'empty.noHistory': '还没有剪贴板内容',
+
+    'status.records': '{n} {word}',
+    'status.recordsZh': '{n} 条记录',
+    'status.select': '选择',
+    'status.paste': '粘贴',
+    'status.close': '关闭',
+
+    'type.link': '链接',
+    'type.image': '图片',
+    'type.text': '文字',
+
+    'card.pin': '固定',
+    'card.unpin': '取消固定',
+    'card.delete': '删除',
+    'card.edit': '标签与备注',
+    'card.preview': '预览',
+
+    'tags.filterLabel': '标签',
+    'tags.all': '全部',
+    'tags.more': '+{n}',
+    'tags.remove': '删除标签',
+    'tags.filterTitle': '按标签筛选：{tag}',
+
+    'toast.copied': '已复制',
+    'toast.cleared': '已清空',
+    'toast.settingsSaved': '设置已保存',
+    'toast.itemUpdated': '已保存修改',
+    'toast.copyFailed': '复制失败',
+    'toast.saveFailed': '保存失败',
+
+    'confirm.clear': '确定清空所有未固定的剪贴板历史吗？',
+    'confirm.cancel': '取消',
+    'confirm.ok': '确定',
+
+    'update.newVersion': '发现新版本',
+    'update.download': '下载',
+    'update.dontRemind': '不再提示',
+    'update.dismiss': '关闭',
+
+    'settings.title': '设置',
+    'settings.group.appearance': '外观',
+    'settings.layout': '布局',
+    'settings.layout.bottom': '底部',
+    'settings.layout.right': '右侧',
+    'settings.theme': '主题',
+    'settings.theme.dark': '深色',
+    'settings.theme.light': '浅色',
+    'settings.language': '界面语言',
+    'settings.group.general': '通用',
+    'settings.autostart': '开机自启动',
+    'settings.showStatusBar': '显示状态栏',
+    'settings.maxItems': '最大条数',
+    'settings.group.storage': '存储',
+    'settings.maxStorage': '图片存储上限',
+    'settings.unlimited': '无限制',
+    'settings.usage': '当前存储用量',
+    'settings.loading': '加载中...',
+    'settings.usageValue': '{size} · {count}',
+    'settings.usageFailed': '获取失败',
+    'settings.images': '{n} 张图片',
+    'settings.group.shortcuts': '快捷键',
+    'settings.toggleShortcut': '显示 / 隐藏窗口',
+    'settings.toggleShortcutDesc': '全局快捷键',
+    'settings.settingsShortcut': '打开设置',
+    'settings.settingsShortcutDesc': '应用内快捷键',
+    'settings.recording': '按下快捷键...',
+    'settings.shortcutUnset': '未设置',
+    'settings.about': '关于',
+    'settings.checking': '检查中...',
+    'settings.checkUpdate': '检查更新',
+    'settings.upToDate': '已是最新版本 ✅',
+    'settings.checkFailed': '检查失败',
+    'settings.newAvailable': '发现新版本 v{v}',
+    'settings.goDownload': '前往下载',
+    'settings.cancel': '取消',
+    'settings.save': '保存并应用',
+
+    'edit.title': '标签与备注',
+    'edit.note': '备注',
+    'edit.notePlaceholder': '添加描述或备注...',
+    'edit.tags': '标签',
+    'edit.tagPlaceholder': '输入标签后按 Enter',
+    'edit.addTag': '添加',
+    'edit.noTags': '还没有标签',
+    'edit.tagsHint': '点击主界面上的标签即可筛选',
+    'edit.cancel': '取消',
+    'edit.save': '保存',
+
+    'preview.title': '预览',
+    'preview.copy': '复制',
+    'preview.paste': '粘贴',
+    'preview.close': '关闭',
+    'preview.note': '备注',
+    'preview.tags': '标签',
+    'preview.imageAlt': '剪贴板图片',
+    'preview.loading': '正在加载图片...',
+    'preview.loadFailed': '图片加载失败',
+    'preview.chars': '{n} 个字符',
+  },
+};
+
+function currentLang() {
+  return settings.language === 'zh' ? 'zh' : 'ru';
+}
+
+function t(key, params) {
+  const lang = currentLang();
+  let str = I18N[lang]?.[key] ?? I18N.ru[key] ?? key;
+  if (params) {
+    for (const [name, value] of Object.entries(params)) {
+      str = str.split(`{${name}}`).join(String(value));
+    }
+  }
+  return str;
+}
+
+function ruForm(n, one, few, many) {
+  const n10 = n % 10;
+  const n100 = n % 100;
+  if (n10 === 1 && n100 !== 11) return one;
+  if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return few;
+  return many;
+}
+
+function recordsLabel(n) {
+  if (currentLang() === 'zh') return t('status.recordsZh', { n });
+  return t('status.records', { n, word: ruForm(n, 'запись', 'записи', 'записей') });
+}
+
+function imagesLabel(n) {
+  if (currentLang() === 'zh') return t('settings.images', { n });
+  return t('settings.images', { n, word: ruForm(n, 'изображение', 'изображения', 'изображений') });
+}
+
+function charsLabel(n) {
+  if (currentLang() === 'zh') return t('preview.chars', { n });
+  return t('preview.chars', { n, word: ruForm(n, 'символ', 'символа', 'символов') });
+}
+
+function applyLanguage() {
+  document.documentElement.lang = currentLang();
+  document.title = t('app.title');
+}
+
+// ─── Состояние ─────────────────────────────────────────────────
+
+const DEFAULT_SETTINGS = {
+  language: 'ru',
+  layout: 'bottom',
+  maxItems: 200,
+  showStatusBar: true,
+  theme: 'dark',
+  autoStart: false,
+  toggleShortcut: 'Ctrl+Shift+V',
+  settingsShortcut: 'Ctrl+Shift+S',
+  skipUpdateVersion: null,
+  maxStorageMb: 200,
+};
 
 let history = [];
-let settings = { layout: 'bottom', maxItems: 200, showStatusBar: true, theme: 'dark', autoStart: false, toggleShortcut: 'Ctrl+Shift+V', settingsShortcut: 'Ctrl+Shift+S', skipUpdateVersion: null, maxStorageMb: 200 };
+let settings = { ...DEFAULT_SETTINGS };
 let searchText = '';
 let activeTab = 'all';
+let activeTag = null;
 let selectedId = null;
 let showSettings = false;
 let toast = null;
@@ -16,17 +315,20 @@ let checkingUpdate = false;
 let appVersion = '';
 let recordingTarget = null; // 'toggle' | 'settings' | null
 let recordingKeys = '';
-let confirmDialog = null; // { message, onConfirm, onCancel }
+let confirmDialog = null; // { message, okText, onConfirm, onCancel }
 let storageInfo = null; // { totalSizeMb, imageCount }
+let editDialog = null; // { id, tags: [], note, tagInput }
+let previewState = null; // { id, imageSrc, loading, error }
+let settingsLanguageSnapshot = 'ru';
+let settingsError = '';
 
-// ─── LRU 缓存（缩略图） ──────────────────────────────────────
+// ─── LRU-кэш миниатюр ──────────────────────────────────────────
 
-const THUMB_CACHE_MAX = 30; // 最多缓存 30 张缩略图
-const thumbCache = new Map(); // id -> data URL (有序 Map，用于 LRU)
+const THUMB_CACHE_MAX = 30;
+const thumbCache = new Map();
 
 function getCachedThumb(id) {
   if (thumbCache.has(id)) {
-    // 访问时移到末尾（最近使用）
     const val = thumbCache.get(id);
     thumbCache.delete(id);
     thumbCache.set(id, val);
@@ -38,7 +340,6 @@ function getCachedThumb(id) {
 function setCachedThumb(id, dataUrl) {
   if (thumbCache.has(id)) thumbCache.delete(id);
   thumbCache.set(id, dataUrl);
-  // 超限时淘汰最旧的
   while (thumbCache.size > THUMB_CACHE_MAX) {
     const oldest = thumbCache.keys().next().value;
     thumbCache.delete(oldest);
@@ -49,11 +350,23 @@ function clearThumbCache() {
   thumbCache.clear();
 }
 
-// ─── 搜索防抖 ──────────────────────────────────────────────────
+// Full-size previews are cached separately and kept small.
+const FULL_IMAGE_CACHE_MAX = 5;
+const fullImageCache = new Map();
+
+function setCachedFullImage(id, dataUrl) {
+  if (fullImageCache.has(id)) fullImageCache.delete(id);
+  fullImageCache.set(id, dataUrl);
+  while (fullImageCache.size > FULL_IMAGE_CACHE_MAX) {
+    fullImageCache.delete(fullImageCache.keys().next().value);
+  }
+}
+
+// ─── Поиск с задержкой ─────────────────────────────────────────
 
 let searchDebounceTimer = null;
 
-// ─── IntersectionObserver（懒加载） ────────────────────────────
+// ─── IntersectionObserver (ленивая загрузка) ───────────────────
 
 let imageObserver = null;
 
@@ -74,35 +387,67 @@ function setupImageObserver() {
     }
   }, {
     root: document.querySelector('.bottom-scroll') || document.querySelector('.right-scroll') || null,
-    rootMargin: '200px', // 提前 200px 开始加载
+    rootMargin: '200px',
     threshold: 0,
   });
 }
 
-// ─── 初始化 ────────────────────────────────────────────────────
+// ─── Инициализация ─────────────────────────────────────────────
+
+function normalizeItem(item) {
+  if (!item || typeof item !== 'object') return item;
+  return {
+    ...item,
+    tags: Array.isArray(item.tags) ? item.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [],
+    note: typeof item.note === 'string' && item.note.trim() ? item.note : null,
+  };
+}
+
+function normalizeHistory(items) {
+  return Array.isArray(items) ? items.filter(Boolean).map(normalizeItem) : [];
+}
+
+function normalizeSettings(raw) {
+  const merged = { ...DEFAULT_SETTINGS, ...(raw || {}) };
+  if (merged.language !== 'zh') merged.language = 'ru';
+  if (merged.theme !== 'light') merged.theme = 'dark';
+  return merged;
+}
+
+async function refreshHistory() {
+  history = normalizeHistory(await invoke('get_history'));
+  syncOpenDialogs();
+  render();
+}
+
+function syncOpenDialogs() {
+  if (editDialog && !history.some(item => item.id === editDialog.id)) editDialog = null;
+  if (previewState && !history.some(item => item.id === previewState.id)) previewState = null;
+}
 
 async function init() {
   try {
     const [h, s] = await Promise.all([invoke('get_history'), invoke('get_settings')]);
-    history = h || [];
-    settings = s || settings;
-    appVersion = s?.version || '';
+    history = normalizeHistory(h);
+    settings = normalizeSettings(s);
+    appVersion = settings.version || '';
+    applyLanguage();
     document.documentElement.setAttribute('data-theme', settings.theme || 'dark');
   } catch (e) {
-    console.error('初始化失败:', e);
+    console.error('Init failed:', e);
+    applyLanguage();
   }
 
-  // 监听后端事件
   listen('history-updated', async () => {
-    history = await invoke('get_history');
-    render();
+    await refreshHistory();
   });
 
   listen('settings-updated', async () => {
     const s = await invoke('get_settings');
     if (s) {
-      settings = s;
-      appVersion = s.version || appVersion;
+      settings = normalizeSettings(s);
+      appVersion = settings.version || appVersion;
+      applyLanguage();
       document.documentElement.setAttribute('data-theme', settings.theme);
       render();
     }
@@ -114,12 +459,11 @@ async function init() {
     render();
   });
 
-  // 窗口显示动画
   listen('window-shown', () => {
     const appEl = document.getElementById('app');
     if (!appEl) return;
     appEl.classList.remove('animate-show');
-    void appEl.offsetWidth; // force reflow
+    void appEl.offsetWidth;
     appEl.classList.add('animate-show');
     setTimeout(() => appEl.classList.remove('animate-show'), 200);
   });
@@ -128,17 +472,17 @@ async function init() {
   render();
 }
 
-// ─── 工具函数 ──────────────────────────────────────────────────
+// ─── Утилиты ───────────────────────────────────────────────────
 
 function formatTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   const now = new Date();
   const diff = now - d;
-  if (diff < 60000) return '刚刚';
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
-  return d.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' });
+  if (diff < 60000) return t('time.justNow');
+  if (diff < 3600000) return t('time.minutesAgo', { n: Math.floor(diff / 60000) });
+  if (diff < 86400000) return t('time.hoursAgo', { n: Math.floor(diff / 3600000) });
+  return d.toLocaleDateString(currentLang() === 'zh' ? 'zh-CN' : 'ru-RU', { month: 'numeric', day: 'numeric' });
 }
 
 function isUrl(text) {
@@ -151,6 +495,10 @@ function getContentType(item) {
   return 'text';
 }
 
+function typeLabel(item) {
+  return t(`type.${getContentType(item)}`);
+}
+
 function getContentText(item) {
   return item.content.type === 'text' ? item.content.content : item.content.preview;
 }
@@ -160,14 +508,39 @@ function getContentPreview(item) {
   return text.length > 80 ? text.slice(0, 80) + '...' : text;
 }
 
+function itemTags(item) {
+  return Array.isArray(item.tags) ? item.tags : [];
+}
+
+function itemNote(item) {
+  return typeof item.note === 'string' ? item.note : '';
+}
+
+function getAllTags() {
+  const seen = new Set();
+  const tags = [];
+  for (const item of history) {
+    for (const tag of itemTags(item)) {
+      if (!seen.has(tag)) {
+        seen.add(tag);
+        tags.push(tag);
+      }
+    }
+  }
+  return tags;
+}
+
 function getDisplayItems() {
   let items = [...history];
   if (searchText) {
     const q = searchText.toLowerCase();
     items = items.filter(i => {
-      const text = getContentText(i).toLowerCase();
-      return text.includes(q);
+      const haystack = [getContentText(i), itemNote(i), ...itemTags(i)].join('\n').toLowerCase();
+      return haystack.includes(q);
     });
+  }
+  if (activeTag) {
+    items = items.filter(i => itemTags(i).includes(activeTag));
   }
   switch (activeTab) {
     case 'pinned': return items.filter(i => i.pinned);
@@ -185,38 +558,58 @@ function showToast(msg) {
   render();
 }
 
-// ─── 操作 ──────────────────────────────────────────────────────
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+
+function escapeAttr(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// ─── Действия ──────────────────────────────────────────────────
 
 async function handlePaste(itemId) {
   try { await invoke('paste_item', { itemId }); } catch (e) { console.error(e); }
 }
 
 async function handleCopy(itemId) {
-  try { await invoke('copy_item', { itemId }); showToast('已复制'); } catch (e) { console.error(e); }
+  try { await invoke('copy_item', { itemId }); showToast(t('toast.copied')); } catch (e) { console.error(e); showToast(t('toast.copyFailed')); }
 }
 
 async function handlePin(itemId) {
-  try { history = await invoke('pin_item', { itemId }); render(); } catch (e) { console.error(e); }
+  try { history = normalizeHistory(await invoke('pin_item', { itemId })); render(); } catch (e) { console.error(e); }
 }
 
 async function handleDelete(itemId) {
   try {
-    history = await invoke('delete_item', { itemId });
-    clearThumbCache(); // 清除缓存，避免残留
+    history = normalizeHistory(await invoke('delete_item', { itemId }));
+    clearThumbCache();
+    fullImageCache.delete(itemId);
+    syncOpenDialogs();
     render();
   } catch (e) { console.error(e); }
 }
 
 async function handleClear() {
   confirmDialog = {
-    message: '确定清空所有未固定的剪贴板历史吗？',
+    message: t('confirm.clear'),
+    okText: t('confirm.ok'),
     onConfirm: async () => {
       confirmDialog = null;
       try {
-        history = await invoke('clear_history');
+        history = normalizeHistory(await invoke('clear_history'));
         clearThumbCache();
+        fullImageCache.clear();
+        editDialog = null;
+        previewState = null;
         render();
-        showToast('已清空');
+        showToast(t('toast.cleared'));
       } catch (e) { console.error(e); }
     },
     onCancel: () => { confirmDialog = null; render(); }
@@ -235,7 +628,7 @@ async function handleCheckUpdate() {
     checkingUpdate = false;
     render();
   } catch (e) {
-    updateInfo = { available: false, error: true, message: '检查失败' };
+    updateInfo = { available: false, error: t('settings.checkFailed') };
     checkingUpdate = false;
     render();
   }
@@ -248,19 +641,153 @@ async function handleSkipUpdate(version) {
 async function handleSaveSettings() {
   try {
     await invoke('save_settings_cmd', { newSettings: settings });
+    settingsLanguageSnapshot = settings.language;
+    settingsError = '';
     document.documentElement.setAttribute('data-theme', settings.theme);
-    showToast('设置已保存');
+    applyLanguage();
+    showSettings = false;
+    showToast(t('toast.settingsSaved'));
+  } catch (e) {
+    console.error(e);
+    settingsError = t('toast.saveFailed');
     render();
-  } catch (e) { console.error(e); }
+  }
 }
 
 async function handleHideWindow() {
   try { await invoke('hide_window'); } catch (e) { console.error(e); }
 }
 
-// ─── 快捷键录制 ──────────────────────────────────────────────────
+// ─── Заметки и теги ────────────────────────────────────────────
 
-/** 将键盘事件转为 Accelerator 格式 */
+function normalizeTag(raw) {
+  return String(raw ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+}
+
+function addTagTo(tags, raw) {
+  const tag = normalizeTag(raw);
+  if (!tag) return tags;
+  if (tags.length >= 20) return tags;
+  if (tags.some(existing => existing.toLowerCase() === tag.toLowerCase())) return tags;
+  return [...tags, tag];
+}
+
+function openEditDialog(id) {
+  const item = history.find(i => i.id === id);
+  if (!item) return;
+  previewState = null;
+  editDialog = {
+    id,
+    tags: [...itemTags(item)],
+    note: itemNote(item),
+    tagInput: '',
+  };
+  render();
+  requestAnimationFrame(() => {
+    const note = document.getElementById('edit-note');
+    if (note) note.focus();
+  });
+}
+
+function closeEditDialog() {
+  editDialog = null;
+  render();
+}
+
+function focusTagInput() {
+  requestAnimationFrame(() => {
+    const el = document.getElementById('edit-tag-input');
+    if (el) {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+  });
+}
+
+function commitTagInput() {
+  if (!editDialog) return;
+  const raw = editDialog.tagInput;
+  editDialog.tags = addTagTo(editDialog.tags, raw);
+  editDialog.tagInput = '';
+  render();
+  focusTagInput();
+}
+
+async function saveEditDialog() {
+  if (!editDialog) return;
+  const dialog = editDialog;
+  if (!history.some(item => item.id === dialog.id)) {
+    editDialog = null;
+    render();
+    return;
+  }
+
+  const tags = addTagTo([...dialog.tags], dialog.tagInput);
+  try {
+    history = normalizeHistory(await invoke('update_item', {
+      itemId: dialog.id,
+      tags,
+      note: dialog.note.trim(),
+    }));
+    editDialog = null;
+    showToast(t('toast.itemUpdated'));
+  } catch (e) {
+    console.error(e);
+    showToast(t('toast.saveFailed'));
+  }
+}
+
+// ─── Предпросмотр ──────────────────────────────────────────────
+
+function openPreview(id) {
+  const item = history.find(i => i.id === id);
+  if (!item) return;
+  editDialog = null;
+  const isImage = item.content.type === 'image';
+  const cached = isImage ? fullImageCache.get(id) : null;
+  previewState = {
+    id,
+    imageSrc: cached || null,
+    loading: isImage && !cached,
+    error: null,
+  };
+  render();
+  if (isImage && !cached) loadPreviewImage(id);
+}
+
+async function loadPreviewImage(id) {
+  try {
+    const src = await invoke('get_image_data_url', { itemId: id });
+    setCachedFullImage(id, src);
+    if (previewState && previewState.id === id) {
+      previewState.imageSrc = src;
+      previewState.loading = false;
+      const img = document.querySelector('.preview-image');
+      const loading = document.querySelector('.preview-loading');
+      if (img) {
+        img.src = src;
+        img.style.display = 'block';
+      }
+      if (loading) loading.style.display = 'none';
+    }
+  } catch (e) {
+    console.error(e);
+    if (previewState && previewState.id === id) {
+      previewState.loading = false;
+      previewState.error = t('preview.loadFailed');
+      const loading = document.querySelector('.preview-loading');
+      if (loading) loading.textContent = t('preview.loadFailed');
+    }
+  }
+}
+
+function closePreview() {
+  previewState = null;
+  render();
+}
+
+// ─── Запись горячих клавиш ─────────────────────────────────────
+
 function eventToAccelerator(e) {
   const parts = [];
   if (e.ctrlKey) parts.push('Ctrl');
@@ -276,9 +803,8 @@ function eventToAccelerator(e) {
   return parts.join('+');
 }
 
-/** 将 Accelerator 格式转为显示字符串 */
 function acceleratorToDisplay(acc) {
-  if (!acc) return '未设置';
+  if (!acc) return t('settings.shortcutUnset');
   return acc.replace(/Ctrl/g, '⌃ Ctrl').replace(/Alt/g, '⌥ Alt').replace(/Shift/g, '⇧ Shift').replace(/Super/g, '⊞ Win').replace(/\+/g, ' + ');
 }
 
@@ -288,13 +814,16 @@ function startRecording(target) {
   render();
 }
 
-// ─── 渲染 ──────────────────────────────────────────────────────
+// ─── Рендер ────────────────────────────────────────────────────
 
 function render() {
   const app = document.getElementById('app');
   const isRight = settings.layout === 'right';
   const layoutClass = isRight ? 'right-layout' : 'bottom-layout';
   const items = getDisplayItems();
+  const allTags = getAllTags();
+
+  if (activeTag && !allTags.includes(activeTag)) activeTag = null;
 
   const pinned = history.filter(i => i.pinned).length;
   const textCount = history.filter(i => i.content.type === 'text' && !isUrl(i.content.content)).length;
@@ -302,11 +831,11 @@ function render() {
   const imageCount = history.filter(i => i.content.type === 'image').length;
 
   const tabs = [
-    { id: 'all', label: '全部', count: history.length },
-    { id: 'pinned', label: '固定', count: pinned },
-    { id: 'text', label: '文字', count: textCount },
-    { id: 'link', label: '链接', count: linkCount },
-    { id: 'image', label: '图片', count: imageCount },
+    { id: 'all', label: t('tab.all'), count: history.length },
+    { id: 'pinned', label: t('tab.pinned'), count: pinned },
+    { id: 'text', label: t('tab.text'), count: textCount },
+    { id: 'link', label: t('tab.link'), count: linkCount },
+    { id: 'image', label: t('tab.image'), count: imageCount },
   ];
 
   if (showSettings) {
@@ -318,7 +847,6 @@ function render() {
 
     const newContent = document.querySelector('.settings-content');
     if (newContent) newContent.scrollTop = scrollTop;
-    // 加载存储信息
     loadStorageInfo();
     return;
   }
@@ -330,27 +858,29 @@ function render() {
       <div class="top-bar">
         <div class="search-bar">
           <span class="search-icon">🔍</span>
-          <input class="search-input" type="text" placeholder="搜索剪贴板..." value="${searchText}" />
-          ${searchText ? '<button class="search-clear">✕</button>' : ''}
+          <input class="search-input" type="text" placeholder="${escapeAttr(t('search.placeholder'))}" value="${escapeAttr(searchText)}" />
+          ${searchText ? `<button class="search-clear" title="${escapeAttr(t('search.clear'))}">✕</button>` : ''}
         </div>
         <div class="tab-bar">
-          ${tabs.map(t => `
-            <div class="tab-item ${activeTab === t.id ? 'active' : ''}" data-tab="${t.id}">
-              ${t.label}<span class="tab-count">${t.count}</span>
+          ${tabs.map(tab => `
+            <div class="tab-item ${activeTab === tab.id ? 'active' : ''}" data-tab="${tab.id}">
+              ${tab.label}<span class="tab-count">${tab.count}</span>
             </div>
           `).join('')}
         </div>
         <div class="top-actions">
-          <button class="top-action-btn" id="btn-clear" title="清空历史">🗑️</button>
-          <button class="top-action-btn" id="btn-settings" title="设置">⚙️</button>
+          <button class="top-action-btn" id="btn-clear" title="${escapeAttr(t('action.clearHistory'))}">🗑️</button>
+          <button class="top-action-btn" id="btn-settings" title="${escapeAttr(t('action.settings'))}">⚙️</button>
         </div>
       </div>
+
+      ${allTags.length > 0 ? renderTagFilterBar(allTags) : ''}
 
       <div class="content-area">
         ${items.length === 0 ? `
           <div class="empty-state">
             <span class="empty-icon">📋</span>
-            <span>${searchText ? '没有匹配的结果' : '还没有剪贴板内容'}</span>
+            <span>${searchText || activeTag || activeTab !== 'all' ? t('empty.noResults') : t('empty.noHistory')}</span>
           </div>
         ` : isRight ? `
           <div class="right-scroll">
@@ -365,23 +895,70 @@ function render() {
 
       ${settings.showStatusBar ? `
         <div class="status-bar">
-          <span>${history.length} 条记录</span>
+          <span>${recordsLabel(history.length)}</span>
           <div class="shortcut-hint">
-            ${isRight ? '<span><span class="kbd">↑ ↓</span> 选择</span>' : '<span><span class="kbd">← →</span> 选择</span>'}
-            <span><span class="kbd">双击</span> 粘贴</span>
-            <span><span class="kbd">Enter</span> 粘贴</span>
-            <span><span class="kbd">Esc</span> 关闭</span>
+            <span><span class="kbd">${isRight ? '↑ ↓' : '← →'}</span> ${t('status.select')}</span>
+            <span><span class="kbd">Enter</span> ${t('status.paste')}</span>
+            <span><span class="kbd">Esc</span> ${t('status.close')}</span>
           </div>
           <span class="version-badge">v${appVersion}</span>
         </div>
       ` : ''}
     </div>
-    ${toast ? `<div class="toast">${toast}</div>` : ''}
+    ${toast ? `<div class="toast">${escapeHtml(toast)}</div>` : ''}
     ${confirmDialog ? renderConfirmDialog() : ''}
+    ${editDialog ? renderEditDialog() : ''}
+    ${previewState ? renderPreviewDialog() : ''}
   `;
 
   bindMainEvents();
   observeImages();
+}
+
+function renderTagFilterBar(allTags) {
+  return `
+    <div class="tag-filter-bar">
+      <span class="tag-filter-label">${t('tags.filterLabel')}:</span>
+      <button class="tag-filter-chip ${!activeTag ? 'active' : ''}" data-tag-filter="">${t('tags.all')}</button>
+      ${allTags.map(tag => `
+        <button class="tag-filter-chip ${activeTag === tag ? 'active' : ''}" data-tag-filter="${encodeURIComponent(tag)}">${escapeHtml(tag)}</button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderItemMeta(item) {
+  const tags = itemTags(item);
+  const note = itemNote(item);
+  if (!tags.length && !note) return '';
+
+  const maxVisible = 3;
+  return `
+    <div class="card-meta">
+      ${tags.length ? `
+        <div class="card-tags">
+          ${tags.slice(0, maxVisible).map(tag => `
+            <span class="tag-pill clickable" data-tag="${encodeURIComponent(tag)}" title="${escapeAttr(t('tags.filterTitle', { tag }))}">${escapeHtml(tag)}</span>
+          `).join('')}
+          ${tags.length > maxVisible ? `<span class="tag-pill tag-more">${escapeHtml(t('tags.more', { n: tags.length - maxVisible }))}</span>` : ''}
+        </div>
+      ` : ''}
+      ${note ? `
+        <div class="card-note" title="${escapeAttr(note)}">
+          <span class="card-note-icon">📝</span><span class="card-note-text">${escapeHtml(note)}</span>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function cardActionButtons(item) {
+  return `
+    <button class="card-action-btn" data-action="preview" title="${escapeAttr(t('card.preview'))}">👁</button>
+    <button class="card-action-btn" data-action="edit" title="${escapeAttr(t('card.edit'))}">✏️</button>
+    <button class="card-action-btn ${item.pinned ? 'pin-active' : ''}" data-action="pin" title="${escapeAttr(item.pinned ? t('card.unpin') : t('card.pin'))}">📌</button>
+    <button class="card-action-btn" data-action="delete" title="${escapeAttr(t('card.delete'))}">✕</button>
+  `;
 }
 
 function renderBottomCard(item) {
@@ -390,16 +967,16 @@ function renderBottomCard(item) {
   const content = item.content;
   const isImage = content.type === 'image';
   const cachedSrc = isImage ? getCachedThumb(item.id) : '';
+  const hasMeta = itemTags(item).length > 0 || itemNote(item);
 
   return `
     <div class="clip-card bottom-card ${isSelected ? 'selected' : ''}" data-id="${item.id}">
       <div class="card-actions">
-        <button class="card-action-btn ${item.pinned ? 'pin-active' : ''}" data-action="pin">📌</button>
-        <button class="card-action-btn" data-action="delete">✕</button>
+        ${cardActionButtons(item)}
       </div>
-      <div class="card-content ${isImage ? 'image-content' : ''}">
+      <div class="card-content ${isImage ? 'image-content' : ''} ${hasMeta ? 'has-meta' : ''}">
         ${isImage ? `
-          <img class="card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="图片"
+          <img class="card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
                onload="this.style.opacity=1" style="opacity:0.3;transition:opacity 0.2s" />
           <div class="card-image-placeholder" style="display:none">🖼</div>
@@ -407,9 +984,10 @@ function renderBottomCard(item) {
           <div class="card-text">${escapeHtml(getContentPreview(item))}</div>
         `}
       </div>
+      ${renderItemMeta(item)}
       <div class="card-footer">
         <span class="card-time">${formatTime(item.time)}</span>
-        <span class="card-type-badge ${type}">${type === 'link' ? '链接' : type === 'image' ? '图片' : '文字'}</span>
+        <span class="card-type-badge ${type}">${typeLabel(item)}</span>
       </div>
     </div>
   `;
@@ -426,18 +1004,20 @@ function renderRightCard(item) {
     <div class="clip-card right-card ${isSelected ? 'selected' : ''}" data-id="${item.id}">
       <div class="right-card-main">
         ${isImage ? `
-          <img class="right-card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="图片"
+          <img class="right-card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
                onload="this.style.opacity=1" style="opacity:0.3;transition:opacity 0.2s" />
           <div class="right-card-image-placeholder" style="display:none;width:56px;height:56px;min-width:56px;align-items:center;justify-content:center;background:var(--card-bg);border-radius:6px;color:var(--text-tertiary);font-size:16px">🖼</div>
         ` : ''}
-        <div class="right-card-text">${escapeHtml(getContentPreview(item))}</div>
+        <div class="right-card-body">
+          <div class="right-card-text">${escapeHtml(getContentPreview(item))}</div>
+          ${renderItemMeta(item)}
+        </div>
       </div>
       <div class="right-card-meta">
         <span class="card-time">${formatTime(item.time)}</span>
         <div class="right-card-actions">
-          <button class="card-action-btn ${item.pinned ? 'pin-active' : ''}" data-action="pin">📌</button>
-          <button class="card-action-btn" data-action="delete">✕</button>
+          ${cardActionButtons(item)}
         </div>
       </div>
     </div>
@@ -449,12 +1029,12 @@ function renderUpdateBanner() {
     <div class="update-banner">
       <div class="update-banner-info">
         <span>🎉</span>
-        <span>发现新版本 <strong>v${updateInfo.latest_version}</strong></span>
+        <span>${t('update.newVersion')} <strong>v${updateInfo.latest_version}</strong></span>
       </div>
       <div class="update-banner-actions">
-        <a class="update-btn-download" href="${updateInfo.download_url}" target="_blank" id="btn-download-update">下载</a>
-        <button class="update-btn-skip" id="btn-skip-update">不再提示</button>
-        <button class="update-btn-dismiss" id="btn-dismiss-update">✕</button>
+        <a class="update-btn-download" href="${updateInfo.download_url}" target="_blank" id="btn-download-update">${t('update.download')}</a>
+        <button class="update-btn-skip" id="btn-skip-update">${t('update.dontRemind')}</button>
+        <button class="update-btn-dismiss" id="btn-dismiss-update" title="${escapeAttr(t('update.dismiss'))}">✕</button>
       </div>
     </div>
   `;
@@ -465,40 +1045,47 @@ function renderSettings() {
     <div class="settings-overlay" id="settings-overlay">
       <div class="settings-panel">
         <div class="settings-header">
-          <span class="settings-title">设置</span>
+          <span class="settings-title">${t('settings.title')}</span>
           <button class="settings-close" id="settings-close">✕</button>
         </div>
         <div class="settings-content">
         <div class="settings-group">
-          <div class="settings-group-title">外观</div>
+          <div class="settings-group-title">${t('settings.group.appearance')}</div>
           <div class="settings-row">
-            <span class="settings-label">布局</span>
+            <span class="settings-label">${t('settings.layout')}</span>
             <select class="settings-select" id="setting-layout">
-              <option value="bottom" ${settings.layout === 'bottom' ? 'selected' : ''}>底部</option>
-              <option value="right" ${settings.layout === 'right' ? 'selected' : ''}>右侧</option>
+              <option value="bottom" ${settings.layout === 'bottom' ? 'selected' : ''}>${t('settings.layout.bottom')}</option>
+              <option value="right" ${settings.layout === 'right' ? 'selected' : ''}>${t('settings.layout.right')}</option>
             </select>
           </div>
           <div class="settings-row">
-            <span class="settings-label">主题</span>
+            <span class="settings-label">${t('settings.theme')}</span>
             <select class="settings-select" id="setting-theme">
-              <option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>深色</option>
-              <option value="light" ${settings.theme === 'light' ? 'selected' : ''}>浅色</option>
+              <option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>${t('settings.theme.dark')}</option>
+              <option value="light" ${settings.theme === 'light' ? 'selected' : ''}>${t('settings.theme.light')}</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">${t('settings.language')}</span>
+            <select class="settings-select" id="setting-language">
+              <option value="ru" ${settings.language !== 'zh' ? 'selected' : ''}>Русский</option>
+              <option value="zh" ${settings.language === 'zh' ? 'selected' : ''}>中文</option>
             </select>
           </div>
         </div>
 
         <div class="settings-group">
-          <div class="settings-group-title">通用</div>
+          <div class="settings-group-title">${t('settings.group.general')}</div>
           <div class="settings-row">
-            <span class="settings-label">开机自启动</span>
+            <span class="settings-label">${t('settings.autostart')}</span>
             <div class="toggle ${settings.autoStart ? 'active' : ''}" id="setting-autostart"></div>
           </div>
           <div class="settings-row">
-            <span class="settings-label">显示状态栏</span>
+            <span class="settings-label">${t('settings.showStatusBar')}</span>
             <div class="toggle ${settings.showStatusBar ? 'active' : ''}" id="setting-statusbar"></div>
           </div>
           <div class="settings-row">
-            <span class="settings-label">最大条数</span>
+            <span class="settings-label">${t('settings.maxItems')}</span>
             <select class="settings-select" id="setting-maxitems">
               <option value="100" ${settings.maxItems === 100 ? 'selected' : ''}>100</option>
               <option value="200" ${settings.maxItems === 200 ? 'selected' : ''}>200</option>
@@ -508,60 +1095,60 @@ function renderSettings() {
         </div>
 
         <div class="settings-group">
-          <div class="settings-group-title">存储</div>
+          <div class="settings-group-title">${t('settings.group.storage')}</div>
           <div class="settings-row">
-            <span class="settings-label">图片存储上限</span>
+            <span class="settings-label">${t('settings.maxStorage')}</span>
             <select class="settings-select" id="setting-maxstorage">
               <option value="100" ${settings.maxStorageMb === 100 ? 'selected' : ''}>100 MB</option>
               <option value="200" ${settings.maxStorageMb === 200 ? 'selected' : ''}>200 MB</option>
               <option value="500" ${settings.maxStorageMb === 500 ? 'selected' : ''}>500 MB</option>
               <option value="1024" ${settings.maxStorageMb === 1024 ? 'selected' : ''}>1 GB</option>
-              <option value="0" ${settings.maxStorageMb === 0 ? 'selected' : ''}>无限制</option>
+              <option value="0" ${settings.maxStorageMb === 0 ? 'selected' : ''}>${t('settings.unlimited')}</option>
             </select>
           </div>
           <div class="settings-row storage-info-row" id="storage-info-row">
-            <span class="settings-label">当前存储用量</span>
-            <span class="storage-info-value" id="storage-info-value">加载中...</span>
+            <span class="settings-label">${t('settings.usage')}</span>
+            <span class="storage-info-value" id="storage-info-value">${t('settings.loading')}</span>
           </div>
         </div>
 
         <div class="settings-group">
-          <div class="settings-group-title">快捷键</div>
+          <div class="settings-group-title">${t('settings.group.shortcuts')}</div>
           <div class="shortcut-row">
             <div class="shortcut-info">
-              <span class="settings-label">显示 / 隐藏窗口</span>
-              <span class="shortcut-desc">全局快捷键</span>
+              <span class="settings-label">${t('settings.toggleShortcut')}</span>
+              <span class="shortcut-desc">${t('settings.toggleShortcutDesc')}</span>
             </div>
             <button class="shortcut-recorder ${recordingTarget === 'toggle' ? 'recording' : ''}" id="recorder-toggle">
-              ${recordingTarget === 'toggle' ? (recordingKeys || '按下快捷键...') : acceleratorToDisplay(settings.toggleShortcut)}
+              ${recordingTarget === 'toggle' ? (recordingKeys || t('settings.recording')) : acceleratorToDisplay(settings.toggleShortcut)}
             </button>
           </div>
           <div class="shortcut-row">
             <div class="shortcut-info">
-              <span class="settings-label">打开设置</span>
-              <span class="shortcut-desc">应用内快捷键</span>
+              <span class="settings-label">${t('settings.settingsShortcut')}</span>
+              <span class="shortcut-desc">${t('settings.settingsShortcutDesc')}</span>
             </div>
             <button class="shortcut-recorder ${recordingTarget === 'settings' ? 'recording' : ''}" id="recorder-settings">
-              ${recordingTarget === 'settings' ? (recordingKeys || '按下快捷键...') : acceleratorToDisplay(settings.settingsShortcut)}
+              ${recordingTarget === 'settings' ? (recordingKeys || t('settings.recording')) : acceleratorToDisplay(settings.settingsShortcut)}
             </button>
           </div>
         </div>
 
         <div class="about-section">
-          <div class="settings-group-title">关于</div>
+          <div class="settings-group-title">${t('settings.about')}</div>
           <div class="about-info">
             <span class="about-name">ClipMate</span>
             ${appVersion ? `<span class="about-version">v${appVersion}</span>` : ''}
           </div>
           <button class="btn-check-update ${checkingUpdate ? 'checking' : ''}" id="btn-check-update" ${checkingUpdate ? 'disabled' : ''}>
-            ${checkingUpdate ? '检查中...' : '检查更新'}
+            ${checkingUpdate ? t('settings.checking') : t('settings.checkUpdate')}
           </button>
-          ${updateInfo && !updateInfo.available && !updateInfo.error ? '<span class="update-result-text">已是最新版本 ✅</span>' : ''}
-          ${updateInfo?.error ? `<span class="update-result-text error">${updateInfo.error || '检查失败'}</span>` : ''}
+          ${updateInfo && !updateInfo.available && !updateInfo.error ? `<span class="update-result-text">${t('settings.upToDate')}</span>` : ''}
+          ${updateInfo?.error ? `<span class="update-result-text error">${escapeHtml(typeof updateInfo.error === 'string' ? updateInfo.error : t('settings.checkFailed'))}</span>` : ''}
           ${updateInfo?.available ? `
             <div class="update-available-inline">
-              <span>发现新版本 v${updateInfo.latest_version}</span>
-              <a href="${updateInfo.download_url}" target="_blank">前往下载</a>
+              <span>${t('settings.newAvailable', { v: updateInfo.latest_version })}</span>
+              <a href="${updateInfo.download_url}" target="_blank">${t('settings.goDownload')}</a>
             </div>
           ` : ''}
         </div>
@@ -569,9 +1156,10 @@ function renderSettings() {
 
         <div class="settings-footer">
           ${appVersion ? `<span class="version-badge">v${appVersion}</span>` : ''}
+          ${settingsError ? `<span class="settings-error">${escapeHtml(settingsError)}</span>` : ''}
           <div style="flex:1"></div>
-          <button class="btn-cancel" id="settings-cancel">取消</button>
-          <button class="btn-save" id="settings-save">保存并应用</button>
+          <button class="btn-cancel" id="settings-cancel">${t('settings.cancel')}</button>
+          <button class="btn-save" id="settings-save">${t('settings.save')}</button>
         </div>
       </div>
     </div>
@@ -582,26 +1170,127 @@ function renderConfirmDialog() {
   return `
     <div class="confirm-overlay" id="confirm-overlay">
       <div class="confirm-dialog">
-        <div class="confirm-message">${confirmDialog.message}</div>
+        <div class="confirm-message">${escapeHtml(confirmDialog.message)}</div>
         <div class="confirm-actions">
-          <button class="confirm-btn confirm-cancel" id="confirm-cancel">取消</button>
-          <button class="confirm-btn confirm-ok" id="confirm-ok">确定</button>
+          <button class="confirm-btn confirm-cancel" id="confirm-cancel">${t('confirm.cancel')}</button>
+          <button class="confirm-btn confirm-ok" id="confirm-ok">${confirmDialog.okText || t('confirm.ok')}</button>
         </div>
       </div>
     </div>
   `;
 }
 
-// ─── 图片懒加载 ──────────────────────────────────────────────
+function renderEditDialog() {
+  const item = history.find(i => i.id === editDialog.id);
+  if (!item) return '';
 
-/** 观察所有未加载的图片元素 */
+  return `
+    <div class="modal-overlay edit-overlay" id="edit-overlay">
+      <div class="modal-dialog edit-dialog">
+        <div class="modal-header">
+          <span class="modal-title">${t('edit.title')}</span>
+          <button class="modal-close" id="edit-close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="edit-summary">
+            <span class="card-type-badge ${getContentType(item)}">${typeLabel(item)}</span>
+            <span class="edit-summary-text">${escapeHtml(getContentPreview(item))}</span>
+          </div>
+
+          <div class="edit-field">
+            <label class="edit-label" for="edit-note">${t('edit.note')}</label>
+            <textarea id="edit-note" class="edit-textarea" placeholder="${escapeAttr(t('edit.notePlaceholder'))}">${escapeHtml(editDialog.note)}</textarea>
+          </div>
+
+          <div class="edit-field">
+            <label class="edit-label">${t('edit.tags')}</label>
+            <div class="tags-editor" id="tags-editor">
+              ${editDialog.tags.length ? editDialog.tags.map((tag, index) => `
+                <span class="tag-pill editable">
+                  <span class="tag-pill-text">${escapeHtml(tag)}</span>
+                  <button class="tag-remove" data-tag-index="${index}" title="${escapeAttr(t('tags.remove'))}">✕</button>
+                </span>
+              `).join('') : `<span class="tags-empty">${t('edit.noTags')}</span>`}
+            </div>
+            <div class="tag-input-row">
+              <input id="edit-tag-input" class="edit-input" type="text" maxlength="40" placeholder="${escapeAttr(t('edit.tagPlaceholder'))}" value="${escapeAttr(editDialog.tagInput)}" />
+              <button class="btn-secondary" id="edit-tag-add">${t('edit.addTag')}</button>
+            </div>
+            <div class="edit-hint">${t('edit.tagsHint')}</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" id="edit-cancel">${t('edit.cancel')}</button>
+          <button class="btn-save" id="edit-save">${t('edit.save')}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPreviewDialog() {
+  const item = history.find(i => i.id === previewState.id);
+  if (!item) return '';
+
+  const isImage = item.content.type === 'image';
+  const text = getContentText(item);
+  const note = itemNote(item);
+  const tags = itemTags(item);
+
+  return `
+    <div class="modal-overlay preview-overlay" id="preview-overlay">
+      <div class="modal-dialog preview-dialog">
+        <div class="modal-header">
+          <span class="modal-title">${t('preview.title')}</span>
+          <span class="card-type-badge ${getContentType(item)}">${typeLabel(item)}</span>
+          <button class="modal-close" id="preview-close-header">✕</button>
+        </div>
+        <div class="modal-body preview-body">
+          ${isImage ? `
+            <div class="preview-image-wrap">
+              ${previewState.loading ? `<div class="preview-loading">${t('preview.loading')}</div>` : ''}
+              ${previewState.error ? `<div class="preview-error">${escapeHtml(previewState.error)}</div>` : ''}
+              <img class="preview-image" alt="${escapeAttr(t('preview.imageAlt'))}" ${previewState.imageSrc ? `src="${previewState.imageSrc}"` : ''} style="${previewState.imageSrc ? '' : 'display:none'}" />
+            </div>
+          ` : `
+            <div class="preview-text">${escapeHtml(text)}</div>
+            <div class="preview-char-count">${charsLabel(text.length)}</div>
+          `}
+
+          ${note ? `
+            <div class="preview-section">
+              <div class="preview-section-title">${t('preview.note')}</div>
+              <div class="preview-note">${escapeHtml(note)}</div>
+            </div>
+          ` : ''}
+
+          ${tags.length ? `
+            <div class="preview-section">
+              <div class="preview-section-title">${t('preview.tags')}</div>
+              <div class="preview-tags">
+                ${tags.map(tag => `<span class="tag-pill">${escapeHtml(tag)}</span>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" id="preview-close">${t('preview.close')}</button>
+          <button class="btn-secondary" id="preview-copy">${t('preview.copy')}</button>
+          <button class="btn-save" id="preview-paste">${t('preview.paste')}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ─── Ленивая загрузка изображений ─────────────────────────────
+
 function observeImages() {
   if (!imageObserver) setupImageObserver();
   const elements = document.querySelectorAll('[data-image-id]');
   elements.forEach(el => imageObserver.observe(el));
 }
 
-/** 并发加载缩略图（分批，每批 5 张） */
 async function loadThumbnails(items) {
   const BATCH_SIZE = 5;
   for (let i = 0; i < items.length; i += BATCH_SIZE) {
@@ -634,7 +1323,6 @@ async function loadThumbnails(items) {
   }
 }
 
-/** 加载存储信息 */
 async function loadStorageInfo() {
   try {
     storageInfo = await invoke('get_storage_info');
@@ -643,9 +1331,11 @@ async function loadStorageInfo() {
       const sizeStr = storageInfo.total_size_mb >= 1024
         ? `${(storageInfo.total_size_mb / 1024).toFixed(1)} GB`
         : `${storageInfo.total_size_mb} MB`;
-      el.textContent = `${sizeStr}（${storageInfo.image_count} 张图片）`;
+      el.textContent = t('settings.usageValue', {
+        size: sizeStr,
+        count: imagesLabel(storageInfo.image_count),
+      });
 
-      // 根据用量设置颜色
       const ratio = settings.maxStorageMb > 0
         ? storageInfo.total_size_mb / settings.maxStorageMb
         : 0;
@@ -655,20 +1345,32 @@ async function loadStorageInfo() {
     }
   } catch (e) {
     const el = document.getElementById('storage-info-value');
-    if (el) el.textContent = '获取失败';
+    if (el) el.textContent = t('settings.usageFailed');
   }
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+// ─── События ───────────────────────────────────────────────────
+
+function openSettings() {
+  editDialog = null;
+  previewState = null;
+  settingsLanguageSnapshot = settings.language;
+  settingsError = '';
+  showSettings = true;
+  render();
 }
 
-// ─── 事件绑定 ──────────────────────────────────────────────────
+function closeSettings() {
+  if (settings.language !== settingsLanguageSnapshot) {
+    settings.language = settingsLanguageSnapshot;
+    applyLanguage();
+  }
+  settingsError = '';
+  showSettings = false;
+  render();
+}
 
 function bindMainEvents() {
-  // 搜索（防抖 200ms）
   const input = document.querySelector('.search-input');
   if (input) {
     input.addEventListener('input', (e) => {
@@ -676,7 +1378,7 @@ function bindMainEvents() {
       if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
       searchDebounceTimer = setTimeout(() => render(), 200);
     });
-    input.focus();
+    if (!editDialog && !previewState && !confirmDialog) input.focus();
   }
 
   const clearBtn = document.querySelector('.search-clear');
@@ -684,33 +1386,40 @@ function bindMainEvents() {
     clearBtn.addEventListener('click', () => { searchText = ''; render(); });
   }
 
-  // Tab
   document.querySelectorAll('.tab-item').forEach(el => {
     el.addEventListener('click', () => { activeTab = el.dataset.tab; render(); });
   });
 
-  // 按钮
   const btnClear = document.getElementById('btn-clear');
   if (btnClear) btnClear.addEventListener('click', handleClear);
 
   const btnSettings = document.getElementById('btn-settings');
-  if (btnSettings) btnSettings.addEventListener('click', () => { showSettings = true; render(); });
+  if (btnSettings) btnSettings.addEventListener('click', openSettings);
 
-  // 卡片交互
+  // Tag filters
+  document.querySelectorAll('.tag-filter-chip').forEach(el => {
+    el.addEventListener('click', () => {
+      const raw = el.dataset.tagFilter || '';
+      activeTag = raw ? decodeURIComponent(raw) : null;
+      render();
+    });
+  });
+
+  // Cards
   document.querySelectorAll('.clip-card').forEach(el => {
     const id = parseInt(el.dataset.id);
 
-    // 单击选中（直接操作DOM，避免全量刷新）
     el.addEventListener('click', (e) => {
       if (e.target.closest('.card-action-btn') || e.target.closest('.right-card-actions button')) return;
+      if (e.target.closest('.tag-pill.clickable')) return;
       document.querySelectorAll('.clip-card').forEach(c => c.classList.remove('selected'));
       el.classList.add('selected');
       selectedId = id;
     });
 
-    // 双击粘贴
     el.addEventListener('dblclick', (e) => {
       if (e.target.closest('.card-action-btn') || e.target.closest('.right-card-actions button')) return;
+      if (e.target.closest('.tag-pill.clickable')) return;
       handlePaste(id);
     });
 
@@ -720,11 +1429,23 @@ function bindMainEvents() {
         const action = btn.dataset.action;
         if (action === 'pin') handlePin(id);
         if (action === 'delete') handleDelete(id);
+        if (action === 'edit') openEditDialog(id);
+        if (action === 'preview') openPreview(id);
       });
     });
   });
 
-  // 底部布局：鼠标滚轮转水平滚动
+  // Clickable tag pills on cards
+  document.querySelectorAll('.tag-pill.clickable').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      activeTag = decodeURIComponent(el.dataset.tag);
+      render();
+    });
+    el.addEventListener('dblclick', (e) => e.stopPropagation());
+  });
+
+  // Horizontal wheel scrolling in bottom layout
   const bottomScroll = document.querySelector('.bottom-scroll');
   if (bottomScroll) {
     bottomScroll.addEventListener('wheel', (e) => {
@@ -733,7 +1454,7 @@ function bindMainEvents() {
     }, { passive: false });
   }
 
-  // 更新横幅
+  // Update banner
   const btnDownload = document.getElementById('btn-download-update');
   if (btnDownload) btnDownload.addEventListener('click', () => { updateInfo = null; });
 
@@ -743,7 +1464,7 @@ function bindMainEvents() {
   const btnDismiss = document.getElementById('btn-dismiss-update');
   if (btnDismiss) btnDismiss.addEventListener('click', () => { updateInfo = null; render(); });
 
-  // 外部链接
+  // External links
   document.querySelectorAll('a[target="_blank"]').forEach(a => {
     a.addEventListener('click', (e) => {
       e.preventDefault();
@@ -753,7 +1474,7 @@ function bindMainEvents() {
     });
   });
 
-  // 确认弹窗
+  // Confirm dialog
   const confirmOk = document.getElementById('confirm-ok');
   if (confirmOk && confirmDialog) {
     confirmOk.addEventListener('click', () => { confirmDialog.onConfirm(); });
@@ -768,13 +1489,95 @@ function bindMainEvents() {
       if (e.target === e.currentTarget) { confirmDialog.onCancel(); }
     });
   }
+
+  bindEditEvents();
+  bindPreviewEvents();
+}
+
+function bindEditEvents() {
+  if (!editDialog) return;
+
+  const note = document.getElementById('edit-note');
+  if (note) {
+    note.addEventListener('input', (e) => { editDialog.note = e.target.value; });
+  }
+
+  const tagInput = document.getElementById('edit-tag-input');
+  if (tagInput) {
+    tagInput.addEventListener('input', (e) => { editDialog.tagInput = e.target.value; });
+    tagInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ',') {
+        e.preventDefault();
+        commitTagInput();
+      }
+    });
+  }
+
+  document.getElementById('edit-tag-add')?.addEventListener('click', commitTagInput);
+
+  document.querySelectorAll('.tag-remove').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const index = parseInt(btn.dataset.tagIndex);
+      if (!editDialog || Number.isNaN(index)) return;
+      editDialog.tags.splice(index, 1);
+      render();
+      focusTagInput();
+    });
+  });
+
+  document.getElementById('edit-save')?.addEventListener('click', saveEditDialog);
+  document.getElementById('edit-cancel')?.addEventListener('click', closeEditDialog);
+  document.getElementById('edit-close')?.addEventListener('click', closeEditDialog);
+  const overlay = document.getElementById('edit-overlay');
+  if (overlay) {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeEditDialog();
+    });
+  }
+}
+
+function bindPreviewEvents() {
+  if (!previewState) return;
+
+  const close = () => closePreview();
+  document.getElementById('preview-close')?.addEventListener('click', close);
+  document.getElementById('preview-close-header')?.addEventListener('click', close);
+
+  const overlay = document.getElementById('preview-overlay');
+  if (overlay) {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) close();
+    });
+  }
+
+  document.getElementById('preview-copy')?.addEventListener('click', async () => {
+    if (!previewState) return;
+    const id = previewState.id;
+    previewState = null;
+    render();
+    try {
+      await invoke('copy_item', { itemId: id });
+    } catch (e) {
+      console.error(e);
+      showToast(t('toast.copyFailed'));
+    }
+  });
+
+  document.getElementById('preview-paste')?.addEventListener('click', () => {
+    if (!previewState) return;
+    const id = previewState.id;
+    previewState = null;
+    render();
+    handlePaste(id);
+  });
 }
 
 function bindSettingsEvents() {
-  document.getElementById('settings-close')?.addEventListener('click', () => { showSettings = false; render(); });
-  document.getElementById('settings-cancel')?.addEventListener('click', () => { showSettings = false; render(); });
+  document.getElementById('settings-close')?.addEventListener('click', closeSettings);
+  document.getElementById('settings-cancel')?.addEventListener('click', closeSettings);
   document.getElementById('settings-overlay')?.addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) { showSettings = false; render(); }
+    if (e.target === e.currentTarget) { closeSettings(); }
   });
   document.getElementById('settings-save')?.addEventListener('click', handleSaveSettings);
 
@@ -782,6 +1585,12 @@ function bindSettingsEvents() {
   document.getElementById('setting-theme')?.addEventListener('change', (e) => { settings.theme = e.target.value; });
   document.getElementById('setting-maxitems')?.addEventListener('change', (e) => { settings.maxItems = parseInt(e.target.value); });
   document.getElementById('setting-maxstorage')?.addEventListener('change', (e) => { settings.maxStorageMb = parseInt(e.target.value); });
+
+  document.getElementById('setting-language')?.addEventListener('change', (e) => {
+    settings.language = e.target.value === 'zh' ? 'zh' : 'ru';
+    applyLanguage();
+    render();
+  });
 
   document.getElementById('setting-autostart')?.addEventListener('click', (e) => {
     settings.autoStart = !settings.autoStart;
@@ -796,11 +1605,9 @@ function bindSettingsEvents() {
 
   document.getElementById('btn-check-update')?.addEventListener('click', handleCheckUpdate);
 
-  // 快捷键录制器
   document.getElementById('recorder-toggle')?.addEventListener('click', () => startRecording('toggle'));
   document.getElementById('recorder-settings')?.addEventListener('click', () => startRecording('settings'));
 
-  // 录制模式下的键盘监听
   if (recordingTarget) {
     const handler = (e) => {
       e.preventDefault();
@@ -818,7 +1625,6 @@ function bindSettingsEvents() {
 
       recordingKeys = acceleratorToDisplay(acc);
 
-      // 有主键时自动确认
       if (!['Control', 'Alt', 'Meta', 'Shift'].includes(e.key)) {
         if (recordingTarget === 'toggle') settings.toggleShortcut = acc;
         else if (recordingTarget === 'settings') settings.settingsShortcut = acc;
@@ -836,33 +1642,48 @@ function bindSettingsEvents() {
   }
 }
 
-// ─── 键盘导航 ──────────────────────────────────────────────────
+// ─── Навигация с клавиатуры ────────────────────────────────────
 
 function setupKeyboardNav() {
   document.addEventListener('keydown', (e) => {
-    // 设置面板打开时只处理 ESC
+    // Модальные окна перехватывают ESC
+    if (previewState) {
+      if (e.key === 'Escape') closePreview();
+      return;
+    }
+    if (editDialog) {
+      if (e.key === 'Escape') closeEditDialog();
+      return;
+    }
+    if (confirmDialog) {
+      if (e.key === 'Escape') confirmDialog.onCancel();
+      else if (e.key === 'Enter') confirmDialog.onConfirm();
+      return;
+    }
     if (showSettings) {
-      if (e.key === 'Escape') { showSettings = false; render(); }
+      if (e.key === 'Escape') closeSettings();
       return;
     }
 
-    // ESC 隐藏窗口
     if (e.key === 'Escape') {
       handleHideWindow();
       return;
     }
 
-    // 应用内快捷键：打开设置（Ctrl+, 或 Ctrl+Shift+S）
+    if (recordingTarget) return;
+
+    const tagName = e.target?.tagName;
+    if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') return;
+
+    // In-app shortcuts: Ctrl+, or Ctrl+Shift+S opens settings
     if (e.ctrlKey && e.key === ',') {
       e.preventDefault();
-      showSettings = true;
-      render();
+      openSettings();
       return;
     }
     if (e.ctrlKey && e.shiftKey && (e.key === 'S' || e.key === 's')) {
       e.preventDefault();
-      showSettings = true;
-      render();
+      openSettings();
       return;
     }
 
@@ -903,7 +1724,20 @@ function setupKeyboardNav() {
       return;
     }
 
-    // Enter 粘贴选中项
+    // Space opens preview for the selected item
+    if (e.key === ' ' && selectedId) {
+      e.preventDefault();
+      openPreview(selectedId);
+      return;
+    }
+
+    // E edits tags and note for the selected item
+    if ((e.key === 'e' || e.key === 'E') && selectedId) {
+      e.preventDefault();
+      openEditDialog(selectedId);
+      return;
+    }
+
     if (e.key === 'Enter' && selectedId) {
       e.preventDefault();
       handlePaste(selectedId);
@@ -919,7 +1753,7 @@ function scrollToSelected() {
   });
 }
 
-// ─── 启动 ──────────────────────────────────────────────────────
+// ─── Старт ─────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
   init();
