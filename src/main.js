@@ -18,7 +18,7 @@ const I18N = {
     'tab.image': 'Фото',
     'filters.type': 'Тип заметки',
 
-    'search.placeholder': 'Поиск: тег:, заметка:, тип: текст/ссылка/фото…',
+    'search.label': 'Поиск',
     'search.clear': 'Очистить поиск',
     'action.clearHistory': 'Очистить историю',
     'action.purgePinned': 'Удалить закреплённые (конец смены)',
@@ -198,7 +198,7 @@ const I18N = {
     'tab.image': 'Images',
     'filters.type': 'Clip type',
 
-    'search.placeholder': 'Search: tag:, note:, type: text/link/image…',
+    'search.label': 'Search',
     'search.clear': 'Clear search',
     'action.clearHistory': 'Clear history',
     'action.purgePinned': 'Delete pinned clips (end of shift)',
@@ -1709,7 +1709,7 @@ function render() {
       <div class="top-bar">
         <div class="search-bar">
           <span class="search-icon">${icon('search')}</span>
-          <input class="search-input" type="text" placeholder="${escapeAttr(t('search.placeholder'))}" value="${escapeAttr(searchText)}" />
+          <input class="search-input" type="text" aria-label="${escapeAttr(t('search.label'))}" value="${escapeAttr(searchText)}" />
           ${searchText ? `<button class="search-clear" title="${escapeAttr(t('search.clear'))}">${icon('close')}</button>` : ''}
         </div>
         <div class="top-actions">
