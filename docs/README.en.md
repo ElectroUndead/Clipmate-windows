@@ -23,29 +23,30 @@
   <img src="../assets/preview-right.png" alt="ClipMate right-side layout" width="240" />
 </p>
 
-The screenshots were taken in the running app with invented data: sample tickets, `example.com` links and generated images. No real clipboard entries, phone numbers, e-mail addresses or personal photos are shown.
+The screenshots come from the current app build with invented data: sample tickets, `example.com` links, generated SAMPLE images and demo folders “Projects”, “Clients”, “Templates”. No real clipboard entries, phone numbers, e-mail addresses or personal photos are shown.
 
 ## About
 
-ClipMate is a small Windows clipboard manager built with Tauri 2. This is the [ElectroUndead/Clipmate-windows](https://github.com/ElectroUndead/Clipmate-windows) fork, not the upstream Chinese project the codebase came from. The interface and docs are maintained in two languages: Russian and English.
+ClipMate is a small Windows clipboard manager built with Tauri 2. This is the [ElectroUndead/Clipmate-windows](https://github.com/ElectroUndead/Clipmate-windows) fork, not the upstream Chinese project the codebase came from. The interface and docs are maintained in only two languages: Russian and English.
 
-The panel can sit at the bottom of the screen or on the right. It stores text, links and images, searches by content, notes and tags, helps with reply templates, and hides phone numbers and e-mail addresses in the list until you reveal them.
+The panel can sit at the bottom of the screen or on the right, with a configurable default monitor. It stores text, links and images, sorts them into folders, searches by content, notes and tags, helps with reply templates and hides phone numbers and e-mail addresses until you reveal them.
 
 ## Features
 
 - **Two UI languages** — Russian and English, switched in settings.
-- **Two layouts** — a horizontal bar at the bottom or a vertical sidebar on the right; the default monitor, theme and status bar are configurable.
-- **Clip types** — text, links and images with thumbnails and previews.
-- **Notes and tags** — the “Note and tags” dialog edits text or URL, adds a description and tags; tags double as filters.
+- **Two layouts** — a bottom bar or a vertical right sidebar; the default monitor, theme and status bar are configurable.
+- **Built-in SVG icons** — one stroked icon set using `currentColor`, with no external images or icon fonts.
+- **Text, links, images and folders** — image thumbnails and previews; a folder can hold clips of different types. Folders appear as filter chips and card badges; the folder button or the folder field in the dialog moves a clip.
+- **Notes, tags and editing** — the “Note and tags” dialog changes the text or URL itself and adds a description and tags; tags double as filters.
 - **Client grouping** — `client:` tags collect a client's clips under the Clients tab.
-- **Field-scoped search** — `tag:`, `note:` and `type:` with `text`, `link` and `image` values, plus All, Pinned, Text, Links and Images tabs.
+- **Field-scoped search** — `tag:`, `note:`, `type:` (`text`, `link`, `image`) plus All, Pinned, Clients, Text, Links and Images tabs.
 - **Pinned clips** — kept at the top; keys `1`–`9` paste the matching slot.
-- **Templates** — clips tagged `tpl:` with `{{ticket}}`, `{{name}}`, `{{client}}`, `{{phone}}` and `{{email}}` fields open a fill-in dialog before pasting.
-- **PII masking** — phone numbers and e-mail addresses are hidden in previews; a reveal button exposes the value on a single card.
+- **Templates** — clips tagged `tpl:` with `{{ticket}}`, `{{name}}`, `{{client}}`, `{{phone}}` and `{{email}}` fields open a fill-in dialog and paste the result.
+- **PII masking** — phone numbers and e-mail addresses are hidden in previews; the eye button reveals the value on a single card.
 - **Incognito mode** — the “Do not record new copies” switch pauses clipboard capture.
-- **Sequence paste** — `Ctrl+click`, the ☑️ button on a card, the 📑 button or the `L` key mark clips that are pasted in history order.
+- **Sequence paste** — `Ctrl + left-click`, the ☑️ button on a card, the 📑 button at the top or the `L` key mark clips that are pasted in history order.
 - **End-of-shift purge** — a separate action deletes all pinned clips along with their images.
-- **Content editing** — text and links can be corrected in the same dialog used for notes and tags.
+- **Full-size dialogs** — “Note and tags” and the template fill-in dialog expand the window without an inner scrollbar; copying from the preview shows a “Copied” toast.
 - **Image context menu** — a single “Copy image” action.
 - **Storage** — images are separate PNG files with thumbnails; the defaults are 200 clips, a 7-day lifetime, a 200 MB image cap and orphan-file cleanup.
 - **Background operation** — system tray icon, optional autostart, single instance and update checks.
@@ -63,7 +64,7 @@ The panel can sit at the bottom of the screen or on the right. It stores text, l
 | `Enter` or double-click | Paste the selected clip |
 | `Space` | Open the clip preview |
 | `E` | Open the “Note and tags” dialog |
-| `Ctrl + click` / ☑️ / 📑 | Add a clip to the sequence |
+| `Ctrl + left-click` / ☑️ / 📑 | Add a clip to the sequence |
 | `L` | Paste the marked sequence |
 | `Esc` | Close the panel |
 
@@ -74,12 +75,12 @@ The status bar shows hints for the main actions.
 ```text
 Clipmate-windows/
 ├── src/                    # Vanilla JavaScript frontend
-│   ├── main.js             # Panel logic, search, tags, templates, settings, keyboard
+│   ├── main.js             # Panel, search, folders, tags, templates, settings, keyboard
 │   └── styles.css          # Both layouts, dark and light themes
 ├── src-tauri/              # Rust backend
 │   ├── src/
 │   │   ├── main.rs         # Window, tray, clipboard watcher, global shortcuts
-│   │   ├── commands.rs     # Tauri commands: CRUD, paste, settings, autostart
+│   │   ├── commands.rs     # Tauri commands: CRUD, folders, paste, settings, autostart
 │   │   └── models.rs       # Models, persistence, images and thumbnails, cleanup
 │   ├── icons/              # App icons
 │   ├── capabilities/       # Tauri permissions
@@ -129,8 +130,8 @@ Everything lives under `%APPDATA%\clipmate\`:
 
 | Path | Contents |
 |------|----------|
-| `clipboard-history.json` | History, pinned clips, notes and tags |
-| `settings.json` | Layout, theme, language, limits and shortcuts |
+| `clipboard-history.json` | History, pinned clips, folders, notes and tags |
+| `settings.json` | Layout, monitor, theme, language, limits and shortcuts |
 | `images/{id}.png`, `images/thumb_{id}.png` | Images and thumbnails |
 | `debug.log` | Rotating runtime log |
 
