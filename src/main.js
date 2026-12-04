@@ -909,6 +909,7 @@ async function saveEditDialog() {
       note: dialog.note.trim(),
     }));
     editDialog = null;
+    render();
     showToast(t('toast.itemUpdated'));
   } catch (e) {
     console.error(e);
