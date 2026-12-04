@@ -426,10 +426,32 @@ function hideImageContextMenu() {
 }
 
 function onImageContextMenu(e) {
+  const card = e.target.closest?.('.clip-card[data-id]');
   const img = e.target.closest?.('img');
-  if (!img) return;
-  const card = img.closest('.clip-card[data-id]');
   const id = card ? Number(card.dataset.id) : (previewState ? previewState.id : null);
+
+  // Ctrl + right-click is a deliberate "copy this field/card" gesture. It works
+  // on cards (including thumbnails) and on text inputs/textarea fields.
+  if (e.ctrlKey) {
+    if (id) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      hideImageContextMenu();
+      handleCopy(id);
+      return;
+    }
+    const field = e.target.closest?.('input, textarea, select, [contenteditable="true"]');
+    if (field) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      hideImageContextMenu();
+      const value = field.value ?? field.textContent ?? '';
+      handleCopyText(value);
+      return;
+    }
+  }
+
+  if (!img) return;
   if (!id) return;
   // WebView2's native menu also offers "Copy image link" (a data: URL) and
   // "Save image as..."; replace it with a single deliberate copy action.
@@ -1132,6 +1154,10 @@ function openTemplateDialog(id) {
 
 async function handleCopy(itemId) {
   try { await invoke('copy_item', { itemId }); showToast(t('toast.copied')); } catch (e) { console.error(e); showToast(t('toast.copyFailed')); }
+}
+
+async function handleCopyText(text) {
+  try { await invoke('copy_text', { text }); showToast(t('toast.copied')); } catch (e) { console.error(e); showToast(t('toast.copyFailed')); }
 }
 
 async function handlePin(itemId) {

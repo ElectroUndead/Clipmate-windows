@@ -455,6 +455,15 @@ pub fn paste_text(text: String, app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Copies arbitrary text to the clipboard without hiding the window or pasting,
+/// used by Ctrl + right-click on a field.
+#[tauri::command]
+pub fn copy_text(text: String) -> Result<(), String> {
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    clipboard.set_text(text).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 /// Copies a clip without hiding the window so several clips can be copied in a row.
 pub fn copy_item(item_id: i64, state: State<'_, AppState>) -> Result<(), String> {

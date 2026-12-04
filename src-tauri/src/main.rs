@@ -371,6 +371,7 @@ fn main() {
             commands::clear_pinned,
             commands::paste_item,
             commands::paste_text,
+            commands::copy_text,
             commands::copy_item,
             commands::copy_image,
             commands::get_image_url,
