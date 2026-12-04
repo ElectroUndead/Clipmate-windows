@@ -17,7 +17,7 @@ const I18N = {
     'tab.link': 'Ссылки',
     'tab.image': 'Фото',
 
-    'search.placeholder': 'Поиск по тексту, заметкам и тегам…',
+    'search.placeholder': 'Поиск: tag:, note:, type: text/link/image…',
     'search.clear': 'Очистить поиск',
     'action.clearHistory': 'Очистить историю',
     'action.settings': 'Настройки',
@@ -136,7 +136,7 @@ const I18N = {
     'tab.link': 'Links',
     'tab.image': 'Images',
 
-    'search.placeholder': 'Search text, notes and tags…',
+    'search.placeholder': 'Search: tag:, note:, type: text/link/image…',
     'search.clear': 'Clear search',
     'action.clearHistory': 'Clear history',
     'action.settings': 'Settings',
@@ -719,11 +719,29 @@ function getAllTags() {
 function getDisplayItems() {
   let items = [...history];
   if (searchText) {
-    const q = searchText.toLowerCase();
-    items = items.filter(i => {
-      const haystack = [getContentText(i), itemNote(i), ...itemTags(i)].join('\n').toLowerCase();
-      return haystack.includes(q);
-    });
+    const raw = searchText.trim().toLowerCase();
+    // Field prefixes keep support operators from typing a tag name into the
+    // global search and getting unrelated clips back.
+    const scoped = /^(tag|note|type):(.+)$/.exec(raw);
+    if (scoped) {
+      const [, field, rawValue] = scoped;
+      const value = rawValue.trim();
+      if (field === 'tag') {
+        items = items.filter(i => itemTags(i).some(tag => tag.toLowerCase().includes(value)));
+      } else if (field === 'note') {
+        items = items.filter(i => itemNote(i).toLowerCase().includes(value));
+      } else {
+        const type = ['text', 'link', 'image'].find(t => t === value || t.startsWith(value))
+          || value;
+        items = items.filter(i => getContentType(i) === type);
+      }
+    } else {
+      const q = raw;
+      items = items.filter(i => {
+        const haystack = [getContentText(i), itemNote(i), ...itemTags(i)].join('\n').toLowerCase();
+        return haystack.includes(q);
+      });
+    }
   }
   if (activeTag) {
     items = items.filter(i => itemTags(i).includes(activeTag));
