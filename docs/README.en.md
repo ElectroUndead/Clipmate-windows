@@ -27,7 +27,7 @@ The screenshots come from the current app build with invented data: sample ticke
 
 ## About
 
-ClipMate is a small Windows clipboard manager built with Tauri 2. This is the [ElectroUndead/Clipmate-windows](https://github.com/ElectroUndead/Clipmate-windows) fork, not the upstream Chinese project the codebase came from. The interface and docs are maintained in only two languages: Russian and English.
+ClipMate is a small Windows clipboard manager built with Tauri 2. This is a reworked fork of [WinterChenS/Clipmate-windows](https://github.com/WinterChenS/Clipmate-windows), not the original Chinese version. The interface and docs are maintained in only two languages: Russian and English.
 
 The panel can sit at the bottom of the screen or on the right, with a configurable default monitor. It stores text, links and images, sorts them into folders, searches by content, notes and tags, helps with reply templates and hides phone numbers and e-mail addresses until you reveal them.
 
