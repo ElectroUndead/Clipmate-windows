@@ -929,6 +929,8 @@ async function init() {
   setupDelegatedEvents();
   startTimeTicker();
   render();
+  // Check once after the list is visible, so startup does not wait on the network.
+  setTimeout(() => { if (!updateInfo && !checkingUpdate) handleCheckUpdate(); }, 1200);
 }
 
 function playWindowShowAnimation() {
@@ -1379,14 +1381,20 @@ async function handlePurgePinned() {
   render();
 }
 
-async function handleCheckUpdate() {
+async function handleCheckUpdate(manual = false) {
   if (checkingUpdate) return;
   checkingUpdate = true;
   updateInfo = null;
   render();
   try {
     const result = await invoke('check_for_update');
-    updateInfo = result;
+    // The “don't remind” choice only suppresses the automatic startup check;
+    // an explicit click on “Check for updates” should always show the answer.
+    if (!manual && result?.available && settings.skipUpdateVersion === result.latest_version) {
+      updateInfo = { ...result, available: false };
+    } else {
+      updateInfo = result;
+    }
     checkingUpdate = false;
     render();
   } catch (e) {
@@ -2279,6 +2287,16 @@ function renderSettings() {
             <span class="about-name">ClipMate</span>
             ${appVersion ? `<span class="about-version">v${appVersion}</span>` : ''}
           </div>
+          <div class="update-available-inline">
+            <button class="btn-check-update ${checkingUpdate ? 'checking' : ''}" id="btn-check-update" ${checkingUpdate ? 'disabled' : ''}>${checkingUpdate ? t('settings.checking') : t('settings.checkUpdate')}</button>
+            ${updateInfo?.available
+              ? `<span>${t('settings.newAvailable', { v: updateInfo.latest_version })}</span><a href="${updateInfo.download_url}" target="_blank">${t('settings.goDownload')}</a>`
+              : updateInfo?.error
+                ? `<span class="update-result-text error">${escapeHtml(updateInfo.error)}</span>`
+                : updateInfo
+                  ? `<span class="update-result-text">${t('settings.upToDate')}</span>`
+                  : ''}
+          </div>
         </div>
       </div>
 
@@ -2991,6 +3009,7 @@ function bindSettingsEvents() {
     if (e.target === e.currentTarget) { closeSettings(); }
   });
   document.getElementById('settings-save')?.addEventListener('click', handleSaveSettings);
+  document.getElementById('btn-check-update')?.addEventListener('click', () => handleCheckUpdate(true));
 
   document.getElementById('setting-layout')?.addEventListener('change', (e) => { settings.layout = e.target.value; });
   document.getElementById('setting-monitor')?.addEventListener('change', (e) => {

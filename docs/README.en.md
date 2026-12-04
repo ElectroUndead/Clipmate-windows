@@ -51,7 +51,8 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **Full-size dialogs** — “Note and tags” and the template fill-in dialog expand the window without an inner scrollbar; copying from the preview shows a “Copied” toast.
 - **Image context menu** — a single “Copy image” action.
 - **Storage** — images are separate PNG files with thumbnails; the defaults are 200 clips, a 7-day lifetime, a 200 MB image cap and orphan-file cleanup.
-- **Background operation** — system tray icon, optional autostart, single instance and update checks.
+- **Background operation** — system tray icon, optional autostart and single instance.
+- **Updates** — checked at startup and via “Check for updates” in About; when a newer version exists, a banner links to the release.
 - **Installers and Portable** — ready-made NSIS and MSI packages, plus `ClipMate_*_portable.zip`: unpack it anywhere and run `clipmate.exe` without installing.
 
 ## Keyboard shortcuts
