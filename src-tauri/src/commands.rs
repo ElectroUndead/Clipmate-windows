@@ -95,6 +95,161 @@ pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
     let _ = window.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
 }
 
+/// Opens the standalone preview as a small always-on-top window, or retargets
+/// the existing one. The preview used to be an in-panel modal, which could not
+/// leave the narrow clipboard window and disappeared with it.
+#[tauri::command]
+pub async fn open_preview_window(item_id: i64, app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("preview") {
+        let _ = window.emit("preview-target", item_id);
+        let shown = window.show();
+        log_msg(&format!(
+            "Окно просмотра уже открыто, новая запись {}, показ: {:?}",
+            item_id, shown
+        ));
+        return Ok(());
+    }
+
+    let ui_scale = app
+        .try_state::<AppState>()
+        .and_then(|state| state.settings.lock().ok().map(|s| s.ui_scale.clamp(0.75, 2.0)))
+        .unwrap_or(1.0);
+
+    let (work_left, work_top, work_right, work_bottom) = selected_work_area(&app);
+    let work_w = (work_right - work_left).max(1);
+    let work_h = (work_bottom - work_top).max(1);
+
+    let width = (480.0 * ui_scale).round();
+    let height = (640.0 * ui_scale).round();
+
+    log_msg(&format!(
+        "Открытие окна просмотра: запись {}, масштаб {}, рабочая область {}x{}..{}x{}",
+        item_id, ui_scale, work_left, work_top, work_right, work_bottom
+    ));
+
+    let window = tauri::WebviewWindowBuilder::new(
+        &app,
+        "preview",
+        tauri::WebviewUrl::App("index.html".into()),
+    )
+    .title("ClipMate — просмотр")
+    .transparent(false)
+    .decorations(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(true)
+    .min_inner_size(420.0, 360.0)
+    .shadow(false)
+    .inner_size(width, height)
+    .initialization_script(&format!(
+        "window.__PREVIEW_ID__ = {};",
+        item_id
+    ))
+    .on_page_load(move |window, _payload| {
+        // The init script normally provides the id before the bundle runs.
+        // Re-emit it after the page loads as a fallback for slow starts.
+        let _ = window.emit("preview-target", item_id);
+    })
+    .build()
+    .map_err(|e| {
+        log_msg(&format!("Не удалось создать окно просмотра: {}", e));
+        format!("Не удалось открыть окно просмотра: {}", e)
+    })?;
+
+    log_msg("Окно просмотра создано");
+    let _ = window.set_zoom(ui_scale);
+
+    // Windows draws a thin resize frame around frameless resizable windows.
+    // Paint it with the background color so no 1px outline is visible.
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWA_BORDER_COLOR,
+        };
+        if let Ok(hwnd) = window.hwnd() {
+            let none: u32 = 0xFFFF_FFFE; // DWMWA_COLOR_NONE
+            let _ = unsafe {
+                DwmSetWindowAttribute(
+                    HWND(hwnd.0),
+                    DWMWA_BORDER_COLOR,
+                    &none as *const _ as *const core::ffi::c_void,
+                    std::mem::size_of::<u32>() as u32,
+                )
+            };
+        }
+    }
+
+    // Cap the physical size so a 200% scale on a small work area still leaves
+    // the window fully reachable.
+    if let Ok(size) = window.inner_size() {
+        let max_w = (work_w - 40).max(240) as u32;
+        let max_h = (work_h - 40).max(240) as u32;
+        if size.width > max_w || size.height > max_h {
+            let _ = window.set_size(tauri::PhysicalSize::new(
+                size.width.min(max_w),
+                size.height.min(max_h),
+            ));
+        }
+    }
+
+    let size = window.inner_size().unwrap_or(tauri::PhysicalSize::new(480, 640));
+    let mut x = (work_right - size.width as i32 - 20).max(work_left);
+
+    // Do not open the preview underneath the main panel: the right-docked
+    // layout occupies the same edge, so the window would start hidden and
+    // WebView2 could skip painting it.
+    if let Some(main) = app.get_webview_window("main") {
+        if main.is_visible().unwrap_or(false) {
+            if let (Ok(main_pos), Ok(main_size)) = (main.outer_position(), main.outer_size()) {
+                let main_left = main_pos.x;
+                let main_right = main_pos.x + main_size.width as i32;
+                if x < main_right && x + size.width as i32 > main_left {
+                    let shifted = main_left - size.width as i32 - 20;
+                    if shifted >= work_left {
+                        x = shifted;
+                    }
+                }
+            }
+        }
+    }
+
+    let y = work_top + ((work_h - size.height as i32) / 2).max(20);
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    let shown = window.show();
+    log_msg(&format!(
+        "Окно просмотра: {}x{} в ({},{}), показ: {:?}",
+        size.width, size.height, x, y, shown
+    ));
+
+    // Creating a window activates it and would hide the main panel on focus
+    // loss. Keep the panel focused; the preview is visible without focus.
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.set_focus();
+        if let Some(state) = app.try_state::<AppState>() {
+            if let Ok(mut last_shown) = state.last_shown.lock() {
+                *last_shown = std::time::Instant::now();
+            }
+        }
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn close_preview_window(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("preview") {
+        window.close().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Native window drag for the frameless preview header.
+#[tauri::command]
+pub fn start_preview_drag(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.start_dragging().map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn set_ui_scale(scale: f64, app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
@@ -408,6 +563,7 @@ pub fn update_item(
     note: Option<String>,
     content: Option<String>,
     folder: Option<String>,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Vec<ClipItem>, String> {
     let mut history = state.history.lock().map_err(|e| e.to_string())?;
@@ -454,6 +610,7 @@ pub fn update_item(
     }
 
     save_history(&history);
+    let _ = app.emit("history-updated", ());
     Ok(history.clone())
 }
 

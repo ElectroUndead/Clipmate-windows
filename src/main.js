@@ -1,6 +1,22 @@
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
+// The same bundle runs in the main panel and in the standalone preview window.
+// Detect the preview early so it renders its own compact card instead of the
+// clipboard UI.
+function currentWindowLabel() {
+  try {
+    return window.__TAURI__.window.getCurrentWindow().label;
+  } catch (e) {
+    return null;
+  }
+}
+const IS_PREVIEW_WINDOW = currentWindowLabel() === 'preview';
+if (IS_PREVIEW_WINDOW) {
+  document.documentElement.classList.add('preview-window');
+  document.body.classList.add('preview-window');
+}
+
 // ─── i18n ──────────────────────────────────────────────────────
 
 const I18N = {
@@ -28,11 +44,7 @@ const I18N = {
     'empty.noResults': 'Ничего не найдено',
     'empty.noHistory': 'В буфере обмена пока пусто',
 
-    'status.records': '{n} {word}',
-    'status.select': 'выбор',
     'status.slots': 'закреплённые',
-    'status.paste': 'вставить',
-    'status.close': 'закрыть',
 
     'type.link': 'Ссылка',
     'type.image': 'Картинка',
@@ -51,8 +63,6 @@ const I18N = {
     'action.pasteSequence': 'Вставить выделенные',
     'action.selectAll': 'Выделить все записи',
     'action.clearSelection': 'Снять выделение',
-    'status.sequence': 'пакет',
-    'status.ctrlClick': 'пакет',
     'toast.noSelection': 'Сначала выделите записи',
 
 
@@ -113,7 +123,6 @@ const I18N = {
     'settings.uiScale': 'Масштаб интерфейса',
     'settings.group.general': 'Общие',
     'settings.autostart': 'Запуск при входе в Windows',
-    'settings.showStatusBar': 'Показывать строку состояния',
     'settings.pinWindow': 'Не закрывать при потере фокуса',
     'settings.incognito': 'Не записывать новые копирования',
     'settings.maxItems': 'Максимум записей',
@@ -176,12 +185,19 @@ const I18N = {
     'preview.copy': 'Копировать',
     'preview.paste': 'Вставить',
     'preview.close': 'Закрыть',
+    'preview.edit': 'Редактировать',
+    'preview.text': 'Текст',
+    'preview.folder': 'Папка',
+    'preview.newFolder': 'Новая папка…',
+    'preview.tagsHint': 'Через запятую',
+    'preview.saved': 'Сохранено',
+    'preview.saveFailed': 'Не удалось сохранить',
     'preview.note': 'Заметка',
     'preview.tags': 'Теги',
     'preview.imageAlt': 'Изображение из буфера обмена',
     'preview.imageSize': 'Изображение ({width}×{height})',
-    'preview.loading': 'Загружаем изображение…',
-    'preview.loadFailed': 'Не удалось загрузить изображение',
+    'preview.loading': 'Загрузка…',
+    'preview.loadFailed': 'Не удалось загрузить запись',
     'preview.chars': '{n} {word}',
   },
   en: {
@@ -208,11 +224,7 @@ const I18N = {
     'empty.noResults': 'No matches',
     'empty.noHistory': 'Nothing in the clipboard yet',
 
-    'status.records': '{n} {word}',
-    'status.select': 'select',
     'status.slots': 'pinned',
-    'status.paste': 'paste',
-    'status.close': 'close',
 
     'type.link': 'Link',
     'type.image': 'Image',
@@ -231,8 +243,6 @@ const I18N = {
     'action.pasteSequence': 'Paste selected clips',
     'action.selectAll': 'Select all clips',
     'action.clearSelection': 'Clear selection',
-    'status.sequence': 'sequence',
-    'status.ctrlClick': 'sequence',
     'toast.noSelection': 'Select clips first',
 
 
@@ -293,7 +303,6 @@ const I18N = {
     'settings.uiScale': 'Interface scale',
     'settings.group.general': 'General',
     'settings.autostart': 'Start with Windows',
-    'settings.showStatusBar': 'Show status bar',
     'settings.pinWindow': 'Keep open when focus is lost',
     'settings.incognito': 'Do not record new copies',
     'settings.maxItems': 'Maximum items',
@@ -356,12 +365,19 @@ const I18N = {
     'preview.copy': 'Copy',
     'preview.paste': 'Paste',
     'preview.close': 'Close',
+    'preview.edit': 'Edit',
+    'preview.text': 'Text',
+    'preview.folder': 'Folder',
+    'preview.newFolder': 'New folder…',
+    'preview.tagsHint': 'Comma separated',
+    'preview.saved': 'Saved',
+    'preview.saveFailed': 'Could not save',
     'preview.note': 'Note',
     'preview.tags': 'Tags',
     'preview.imageAlt': 'Clipboard image',
     'preview.imageSize': 'Image ({width}×{height})',
-    'preview.loading': 'Loading image…',
-    'preview.loadFailed': 'Could not load image',
+    'preview.loading': 'Loading…',
+    'preview.loadFailed': 'Could not load this clip',
     'preview.chars': '{n} {word}',
   },
 };
@@ -395,6 +411,7 @@ const ICON_PATHS = {
   square: '<rect x="3" y="3" width="18" height="18" rx="3"/>',
   note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/>',
   eye: '<path d="M2 12s3.6-6.5 10-6.5 10 6.5 10 6.5-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
   eyeOff: '<path d="M4 4l16 16"/><path d="M9.9 5.7A10 10 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3.2 3.9M6.4 7.6A16 16 0 0 0 2 12s3.6 6.5 10 6.5a10 10 0 0 0 3.4-.6"/><path d="M9.8 9.9a3 3 0 0 0 4.3 4.3"/>',
   template: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   folder: '<path d="M3 6h6l2 2h10v11H3z"/><path d="M3 6V4h6l2 2"/>',
@@ -422,13 +439,6 @@ function ruForm(n, one, few, many) {
 
 function enForm(n, one, many) {
   return n === 1 ? one : many;
-}
-
-function recordsLabel(n) {
-  const word = currentLang() === 'en'
-    ? enForm(n, 'record', 'records')
-    : ruForm(n, 'запись', 'записи', 'записей');
-  return t('status.records', { n, word });
 }
 
 function imagesLabel(n) {
@@ -598,16 +608,11 @@ function exitPreviewWindow() {
   // восстанавливали размер развёрнутого окна.
 }
 
-// Формы (заметка/теги, шаблон) открываются в развёрнутом окне:
-// все поля и кнопки видны сразу, без внутренней прокрутки модалки.
+// Forms (note/tags, template) stay inside the normal panel. Expanding the
+// whole window made the dialog look like a huge isolated sheet on a blurry
+// background, so the window is never resized for them anymore.
 function syncDialogWindow() {
-  const shouldExpand = Boolean(editDialog || templateDialog) && !previewState && !showSettings;
-  if (shouldExpand === dialogWindowExpanded) return;
-  dialogWindowExpanded = shouldExpand;
-  invoke('set_dialog_window', { enabled: shouldExpand }).catch((e) => {
-    console.error(e);
-    dialogWindowExpanded = !shouldExpand;
-  });
+  // Intentionally a no-op: kept for older close/open paths.
 }
 let settingsLanguageSnapshot = 'ru';
 let settingsSnapshot = null;
@@ -1513,18 +1518,10 @@ function openPreview(id) {
   const item = history.find(i => i.id === id);
   if (!item) return;
   editDialog = null;
-  const isImage = item.content.type === 'image';
-  const cached = isImage ? fullImageCache.get(id) : null;
-  previewOffset = { x: 0, y: 0 };
-  previewState = {
-    id,
-    imageSrc: cached || null,
-    loading: isImage && !cached,
-    error: null,
-  };
-  syncKeepOpen();
-  render();
-  if (isImage && !cached) loadPreviewImage(id);
+  invoke('open_preview_window', { itemId: id }).catch((e) => {
+    console.error(e);
+    showToast(t('preview.loadFailed'));
+  });
 }
 
 async function loadPreviewImage(id) {
@@ -1555,7 +1552,7 @@ async function loadPreviewImage(id) {
 function closePreview() {
   previewState = null;
   syncKeepOpen();
-  exitPreviewWindow();
+  invoke('close_preview_window').catch(() => {});
   render();
   focusMainView();
 }
@@ -1642,12 +1639,6 @@ function render() {
   const app = document.getElementById('app');
   const isRight = settings.layout === 'right';
   const layoutClass = isRight ? 'right-layout' : 'bottom-layout';
-  const prevHint = keyDisplay(keyList(settings.prevKeys)[0]);
-  const nextHint = keyDisplay(keyList(settings.nextKeys)[0]);
-  const slots = keyList(settings.slotKeys);
-  const slotHint = slots.length >= 2 && slots[0] === '1' && slots[slots.length - 1] === '9'
-    ? '1–9'
-    : `${slots[0] || '1'}…${slots[slots.length - 1] || '9'}`;
   const allTags = getAllTags();
   const allFolders = getAllFolders();
 
@@ -1735,21 +1726,6 @@ function render() {
           <div class="bottom-scroll"></div>
         `}
       </div>
-
-      ${settings.showStatusBar ? `
-        <div class="status-bar">
-          <span>${recordsLabel(history.length)}</span>
-          <div class="shortcut-hint">
-            <span><span class="kbd">${escapeHtml(prevHint)} ${escapeHtml(nextHint)}</span> ${t('status.select')}</span>
-            <span><span class="kbd">${escapeHtml(keyDisplay(settings.pasteKey))}</span> ${t('status.paste')}</span>
-            <span><span class="kbd">${escapeHtml(keyDisplay(settings.closeKey))}</span> ${t('status.close')}</span>
-            <span><span class="kbd">${escapeHtml(slotHint)}</span> ${t('status.slots')}</span>
-            <span><span class="kbd">${escapeHtml(keyDisplay(settings.sequenceLocalKey))}</span> / <span class="kbd">${escapeHtml(acceleratorToDisplay(settings.sequenceShortcut))}</span> ${t('status.sequence')}</span>
-            <span><span class="kbd">Ctrl+click</span> ${t('status.ctrlClick')}</span>
-          </div>
-          <span class="version-badge">v${appVersion}</span>
-        </div>
-      ` : ''}
     </div>
     ${toast ? `<div class="toast">${escapeHtml(toast)}</div>` : ''}
     ${confirmDialog ? renderConfirmDialog() : ''}
@@ -2107,10 +2083,6 @@ function renderSettings() {
           <div class="settings-row">
             <span class="settings-label">${t('settings.autostart')}</span>
             <div class="toggle ${settings.autoStart ? 'active' : ''}" id="setting-autostart"></div>
-          </div>
-          <div class="settings-row">
-            <span class="settings-label">${t('settings.showStatusBar')}</span>
-            <div class="toggle ${settings.showStatusBar ? 'active' : ''}" id="setting-statusbar"></div>
           </div>
           <div class="settings-row">
             <span class="settings-label">${t('settings.pinWindow')}</span>
@@ -3029,11 +3001,6 @@ function bindSettingsEvents() {
     invoke('set_autostart', { enable: settings.autoStart }).catch(err => console.error('autostart error:', err));
   });
 
-  document.getElementById('setting-statusbar')?.addEventListener('click', (e) => {
-    settings.showStatusBar = !settings.showStatusBar;
-    e.currentTarget.classList.toggle('active');
-  });
-
   document.getElementById('setting-pin')?.addEventListener('click', (e) => {
     settings.pinWindow = !settings.pinWindow;
     e.currentTarget.classList.toggle('active');
@@ -3291,9 +3258,388 @@ function scrollToSelected() {
   }
 }
 
+// ─── Отдельное окно просмотра ──────────────────────────────────
+// Runs only when the page is loaded into the "preview" Tauri window. It shows
+// one clip as a compact draggable card with no backdrop, so the operator can
+// keep it on screen while typing in another application.
+
+let standaloneItemId = null;
+let standaloneImageSrc = null;
+let standaloneStatusTimer = null;
+let standaloneLoading = true;
+let standaloneEditing = false;
+let standalonePendingId = null;
+let standaloneDraft = { content: '', note: '', tags: '', folder: '' };
+
+function standalonePreviewItem() {
+  return history.find(item => item.id === standaloneItemId) || null;
+}
+
+function setStandaloneStatus(text) {
+  const el = document.getElementById('sp-status');
+  if (!el) return;
+  el.textContent = text || '';
+  if (standaloneStatusTimer) clearTimeout(standaloneStatusTimer);
+  standaloneStatusTimer = setTimeout(() => {
+    el.textContent = '';
+  }, 1600);
+}
+
+function standaloneEmptyCard(message) {
+  return `
+    <div class="standalone-preview">
+      <div class="standalone-preview-header" id="sp-header">
+        <span class="sp-title">${t('preview.title')}</span>
+        <button class="sp-icon-btn" id="sp-close" title="${escapeAttr(t('preview.close'))}" aria-label="${escapeAttr(t('preview.close'))}">${icon('close')}</button>
+      </div>
+      <div class="standalone-preview-body">
+        <div class="sp-empty">${escapeHtml(message)}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderStandalonePreview() {
+  try {
+    renderStandalonePreviewCore();
+  } catch (e) {
+    console.error('Preview render failed:', e);
+    const root = document.getElementById('app');
+    if (root) {
+      root.innerHTML = standaloneEmptyCard(t('preview.loadFailed'));
+      bindStandalonePreviewEvents();
+    }
+  }
+}
+
+function renderStandalonePreviewCore() {
+  const root = document.getElementById('app');
+  if (!root) return;
+
+  if (standaloneLoading) {
+    root.innerHTML = standaloneEmptyCard(t('preview.loading'));
+    bindStandalonePreviewEvents();
+    return;
+  }
+
+  const item = standalonePreviewItem();
+  if (!item) {
+    // Never leave an empty grey card: show why there is nothing to display.
+    root.innerHTML = standaloneEmptyCard(t('preview.loadFailed'));
+    bindStandalonePreviewEvents();
+    return;
+  }
+
+  const isImage = item.content.type === 'image';
+  const text = getContentText(item);
+  const note = itemNote(item);
+  const tags = itemTags(item);
+
+  const header = `
+    <div class="standalone-preview-header" id="sp-header">
+      <span class="card-type-badge ${getContentType(item)}">${typeLabel(item)}</span>
+      <span class="sp-title">${t('preview.title')}</span>
+      ${standaloneEditing ? '' : `<button class="sp-icon-btn" id="sp-edit" title="${escapeAttr(t('preview.edit'))}" aria-label="${escapeAttr(t('preview.edit'))}">${icon('pencil')}</button>`}
+      <button class="sp-icon-btn" id="sp-close" title="${escapeAttr(t('preview.close'))}" aria-label="${escapeAttr(t('preview.close'))}">${icon('close')}</button>
+    </div>
+  `;
+
+  if (standaloneEditing) {
+    const draft = standaloneDraft;
+    const folders = getAllFolders();
+    if (draft.folder && !folders.includes(draft.folder)) folders.unshift(draft.folder);
+    root.innerHTML = `
+      <div class="standalone-preview">
+        ${header}
+        <div class="standalone-preview-body sp-edit-body">
+          ${isImage ? '' : `
+            <label class="sp-field">
+              <span class="sp-field-label">${t('preview.text')}</span>
+              <textarea class="sp-input sp-textarea" id="sp-edit-content" spellcheck="false">${escapeHtml(draft.content)}</textarea>
+            </label>
+          `}
+          <label class="sp-field">
+            <span class="sp-field-label">${t('preview.note')}</span>
+            <textarea class="sp-input sp-textarea sp-note-input" id="sp-edit-note" spellcheck="false">${escapeHtml(draft.note)}</textarea>
+          </label>
+          <label class="sp-field">
+            <span class="sp-field-label">${t('preview.tags')}</span>
+            <input class="sp-input" id="sp-edit-tags" type="text" spellcheck="false" value="${escapeAttr(draft.tags)}" placeholder="${escapeAttr(t('preview.tagsHint'))}" />
+          </label>
+          <label class="sp-field">
+            <span class="sp-field-label">${t('preview.folder')}</span>
+            <select class="sp-input sp-select" id="sp-edit-folder-select">
+              <option value="">${t('folders.none')}</option>
+              ${folders.map(folder => `<option value="${escapeAttr(folder)}" ${folder === draft.folder ? 'selected' : ''}>${escapeHtml(folder)}</option>`).join('')}
+              <option value="__new__">${t('preview.newFolder')}</option>
+            </select>
+          </label>
+          <label class="sp-field" id="sp-new-folder-field" style="display:none">
+            <span class="sp-field-label">${t('preview.newFolder')}</span>
+            <input class="sp-input" id="sp-edit-folder" type="text" spellcheck="false" placeholder="${escapeAttr(t('folders.placeholder'))}" />
+          </label>
+        </div>
+        <div class="standalone-preview-footer">
+          <span class="sp-status" id="sp-status"></span>
+          <button class="sp-action" id="sp-cancel-edit">${t('settings.cancel')}</button>
+          <button class="sp-action sp-action-primary" id="sp-save-edit">${t('settings.save')}</button>
+        </div>
+      </div>
+    `;
+    bindStandalonePreviewEvents(item, isImage);
+    document.getElementById('sp-edit-content')?.focus();
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="standalone-preview">
+      ${header}
+      <div class="standalone-preview-body">
+        ${isImage ? `
+          <div class="sp-image-wrap" id="sp-image-wrap">
+            <div class="sp-image-loading" id="sp-image-loading">${t('preview.loading')}</div>
+            <img class="sp-image" id="sp-image" alt="${escapeAttr(t('preview.imageAlt'))}" ${standaloneImageSrc ? `src="${escapeAttr(standaloneImageSrc)}"` : ''} style="${standaloneImageSrc ? '' : 'display:none'}" />
+          </div>
+        ` : `
+          <div class="sp-text">${escapeHtml(text)}</div>
+          <div class="sp-chars">${charsLabel(text.length)}</div>
+        `}
+
+        ${note ? `
+          <div class="sp-section">
+            <div class="sp-section-title">${t('preview.note')}</div>
+            <div class="sp-note">${escapeHtml(note)}</div>
+          </div>
+        ` : ''}
+
+        ${tags.length ? `
+          <div class="sp-section">
+            <div class="sp-section-title">${t('preview.tags')}</div>
+            <div class="sp-tags">
+              ${tags.map(tag => `<span class="tag-pill">${escapeHtml(tag)}</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+      <div class="standalone-preview-footer">
+        <span class="sp-status" id="sp-status"></span>
+        <button class="sp-action" id="sp-copy">${icon('copy')}<span>${t('preview.copy')}</span></button>
+        <button class="sp-action sp-action-primary" id="sp-paste">${icon('clipboard')}<span>${t('preview.paste')}</span></button>
+      </div>
+    </div>
+  `;
+
+  bindStandalonePreviewEvents(item, isImage);
+  if (isImage && !standaloneImageSrc) loadStandaloneImage(item.id);
+}
+
+function startStandaloneEdit(item) {
+  standaloneEditing = true;
+  standaloneDraft = {
+    content: item.content.type === 'text' ? (item.content.content || '') : '',
+    note: itemNote(item),
+    tags: itemTags(item).join(', '),
+    folder: itemFolder(item),
+  };
+  renderStandalonePreview();
+}
+
+function cancelStandaloneEdit() {
+  standaloneEditing = false;
+  renderStandalonePreview();
+}
+
+async function saveStandaloneEdit(item) {
+  const contentInput = document.getElementById('sp-edit-content');
+  const noteInput = document.getElementById('sp-edit-note');
+  const tagsInput = document.getElementById('sp-edit-tags');
+  const folderSelect = document.getElementById('sp-edit-folder-select');
+  const folderInput = document.getElementById('sp-edit-folder');
+  if (!contentInput && item.content.type !== 'image') return;
+
+  const tags = (tagsInput?.value || '')
+    .split(',')
+    .map(tag => tag.trim())
+    .filter(Boolean);
+  const folder = folderSelect?.value === '__new__'
+    ? (folderInput?.value || '')
+    : (folderSelect?.value ?? folderInput?.value ?? '');
+  const args = {
+    itemId: item.id,
+    tags,
+    note: noteInput?.value ?? '',
+    folder,
+  };
+  if (item.content.type !== 'image') {
+    args.content = contentInput?.value ?? '';
+  }
+
+  try {
+    const updated = await invoke('update_item', args);
+    history = normalizeHistory(updated);
+    standaloneEditing = false;
+    standaloneImageSrc = null;
+    renderStandalonePreview();
+    setStandaloneStatus(t('preview.saved'));
+  } catch (e) {
+    console.error(e);
+    setStandaloneStatus(t('preview.saveFailed'));
+  }
+}
+
+function bindStandalonePreviewEvents(item = null, isImage = false) {
+  document.getElementById('sp-close')?.addEventListener('click', () => {
+    invoke('close_preview_window').catch((e) => console.error(e));
+  });
+
+  const header = document.getElementById('sp-header');
+  if (header) {
+    header.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button, a, input, textarea, select')) return;
+      e.preventDefault();
+      invoke('start_preview_drag').catch((err) => console.error(err));
+    });
+  }
+
+  document.getElementById('sp-edit')?.addEventListener('click', () => {
+    if (item) startStandaloneEdit(item);
+  });
+
+  document.getElementById('sp-cancel-edit')?.addEventListener('click', cancelStandaloneEdit);
+  document.getElementById('sp-save-edit')?.addEventListener('click', () => {
+    if (item) saveStandaloneEdit(item);
+  });
+
+  const folderSelect = document.getElementById('sp-edit-folder-select');
+  folderSelect?.addEventListener('change', () => {
+    const field = document.getElementById('sp-new-folder-field');
+    const input = document.getElementById('sp-edit-folder');
+    const isNew = folderSelect.value === '__new__';
+    if (field) field.style.display = isNew ? 'flex' : 'none';
+    if (isNew) input?.focus();
+  });
+
+  document.getElementById('sp-copy')?.addEventListener('click', async () => {
+    if (!item) return;
+    try {
+      await invoke('copy_item', { itemId: item.id });
+      setStandaloneStatus(t('toast.copied'));
+    } catch (e) {
+      console.error(e);
+      setStandaloneStatus(t('toast.copyFailed'));
+    }
+  });
+
+  document.getElementById('sp-paste')?.addEventListener('click', async () => {
+    if (!item) return;
+    try {
+      await invoke('paste_item', { itemId: item.id });
+    } catch (e) {
+      console.error(e);
+      setStandaloneStatus(t('toast.copyFailed'));
+    }
+  });
+}
+
+async function loadStandaloneImage(id) {
+  try {
+    const src = await invoke('get_image_data_url', { itemId: id });
+    if (standaloneItemId !== id) return;
+    standaloneImageSrc = src;
+    const img = document.getElementById('sp-image');
+    const loading = document.getElementById('sp-image-loading');
+    if (img) {
+      img.src = src;
+      img.style.display = 'block';
+    }
+    if (loading) loading.style.display = 'none';
+  } catch (e) {
+    console.error(e);
+    const loading = document.getElementById('sp-image-loading');
+    if (loading) loading.textContent = t('preview.loadFailed');
+  }
+}
+
+function applyStandaloneTarget(nextId) {
+  const next = Number(nextId);
+  if (!Number.isFinite(next) || next <= 0) return;
+  if (next === standaloneItemId) return;
+  standaloneItemId = next;
+  standaloneImageSrc = null;
+  standaloneEditing = false;
+  renderStandalonePreview();
+}
+
+async function initStandalonePreview() {
+  // Listen before the first await: the Rust side re-emits the id right after
+  // the page loads, and that event can arrive while history is still loading.
+  listen('preview-target', (event) => {
+    const next = Number(event.payload);
+    if (!Number.isFinite(next) || next <= 0) return;
+    if (standaloneLoading) {
+      standalonePendingId = next;
+      return;
+    }
+    applyStandaloneTarget(next);
+  });
+
+  const queryId = new URLSearchParams(window.location.search).get('id');
+  const initialId = Number(window.__PREVIEW_ID__ ?? queryId);
+  standaloneItemId = Number.isFinite(initialId) && initialId > 0 ? initialId : null;
+  renderStandalonePreview();
+
+  try {
+    const [h, s] = await Promise.all([invoke('get_history'), invoke('get_settings')]);
+    history = normalizeHistory(h);
+    settings = normalizeSettings(s);
+    appVersion = settings.version || '';
+    applyLanguage();
+    document.documentElement.setAttribute('data-theme', settings.theme || 'dark');
+  } catch (e) {
+    console.error('Preview init failed:', e);
+    applyLanguage();
+  }
+
+  standaloneLoading = false;
+  if (standalonePendingId) {
+    standaloneItemId = standalonePendingId;
+    standalonePendingId = null;
+  }
+  renderStandalonePreview();
+
+  listen('history-updated', async () => {
+    if (standaloneEditing) return; // Do not wipe the fields while editing.
+    try {
+      history = normalizeHistory(await invoke('get_history'));
+      if (standaloneItemId && standalonePreviewItem()) {
+        // Keep the loaded full image; only rebuild visible metadata.
+        renderStandalonePreview();
+      } else {
+        renderStandalonePreview();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    if (standaloneEditing) {
+      cancelStandaloneEdit();
+      return;
+    }
+    invoke('close_preview_window').catch((err) => console.error(err));
+  });
+}
+
 // ─── Старт ─────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
+  if (IS_PREVIEW_WINDOW) {
+    initStandalonePreview();
+    return;
+  }
   init();
   setupKeyboardNav();
 });
