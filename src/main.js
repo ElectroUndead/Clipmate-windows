@@ -1408,7 +1408,15 @@ async function handleSaveSettings() {
 }
 
 async function handleHideWindow() {
-  try { await invoke('hide_window'); } catch (e) { console.error(e); }
+  // Hide through the JS window API first: a native command failure must not
+  // leave the panel on screen.
+  try {
+    const { getCurrentWindow } = window.__TAURI__.window;
+    await getCurrentWindow().hide();
+  } catch (e) {
+    console.error(e);
+    try { await invoke('hide_window'); } catch (err) { console.error(err); }
+  }
 }
 
 // ─── Заметки и теги ────────────────────────────────────────────
