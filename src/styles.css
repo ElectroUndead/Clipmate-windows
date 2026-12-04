@@ -719,11 +719,29 @@ html, body {
 
 .settings-input:focus { border-color: var(--accent); }
 
-.screenshots-dir-row { align-items: flex-start; }
-.screenshots-dir-row .settings-label { padding-top: 5px; white-space: nowrap; }
-.screenshots-dir-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 0; }
-.screenshots-dir-controls .settings-input { width: 220px; max-width: 52vw; }
-.screenshots-dir-controls .btn-secondary { padding: 3px 10px; font-size: 11.5px; }
+/* Long settings values need the full panel width; side-by-side rows made the
+   input slide under its label in the narrow window. */
+.settings-field-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 0;
+}
+.settings-field-row .settings-label { padding-top: 0; white-space: normal; }
+.screenshots-dir-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.settings-field-row .settings-input { width: 100%; max-width: none; }
+.screenshots-dir-controls .btn-secondary {
+  align-self: flex-end;
+  padding: 3px 10px;
+  font-size: 11.5px;
+}
 
 .settings-select option {
   background: #2a2a2e;

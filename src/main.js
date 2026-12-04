@@ -2122,7 +2122,7 @@ function renderSettings() {
               <option value="0" ${settings.maxStorageMb === 0 ? 'selected' : ''}>${t('settings.unlimited')}</option>
             </select>
           </div>
-          <div class="settings-row screenshots-dir-row">
+          <div class="settings-row settings-field-row">
             <span class="settings-label">${t('settings.screenshotsDir')}</span>
             <div class="screenshots-dir-controls">
               <input class="settings-input" id="setting-screenshots-dir" type="text" spellcheck="false"
@@ -2193,7 +2193,7 @@ function renderSettings() {
             ['nextKeys', 'settings.nextKeys', 'setting-next-keys'],
             ['slotKeys', 'settings.slotKeys', 'setting-slot-keys'],
           ].map(([field, labelKey, id]) => `
-            <div class="settings-row screenshots-dir-row">
+            <div class="settings-row settings-field-row">
               <span class="settings-label">${t(labelKey)}</span>
               <div class="screenshots-dir-controls">
                 <input class="settings-input" id="${id}" type="text" spellcheck="false"
