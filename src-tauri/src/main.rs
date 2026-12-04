@@ -261,6 +261,16 @@ fn main() {
                                         }
                                     }
                                     if !w.is_focused().unwrap_or(false) {
+                                        // Пока открыт предпросмотр, окно специально
+                                        // разворачивается и переезжает — фокус в этот
+                                        // момент теряется, и прятать окно нельзя.
+                                        let preview_open = crate::commands::PREVIEW_WINDOW_GEOMETRY
+                                            .lock()
+                                            .map(|g| g.is_some())
+                                            .unwrap_or(false);
+                                        if preview_open {
+                                            return;
+                                        }
                                         log_msg("Окно потеряло фокус, скрываем автоматически");
                                         let _ = w.hide();
                                     }
@@ -318,24 +328,8 @@ fn main() {
                 }
             });
 
-            // 版本自动检查（5 秒后）
-            let app_h = app_handle.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_secs(5));
-                let rt = match tokio::runtime::Runtime::new() {
-                    Ok(rt) => rt,
-                    Err(e) => {
-                        log_msg(&format!("Не удалось создать tokio runtime: {}", e));
-                        return;
-                    }
-                };
-                let result = rt.block_on(commands::check_for_update());
-                if result.available {
-                    if let Some(window) = app_h.get_webview_window("main") {
-                        let _ = window.emit("update-check-result", &result);
-                    }
-                }
-            });
+            // Проверка обновлений отключена: приложение собирается из форка,
+            // и апстримный установщик перезаписал бы локализацию и правки.
 
             // 监听 settings-updated 事件，同步托盘菜单文字
             use tauri::Listener;
@@ -350,6 +344,13 @@ fn main() {
             log_msg("Setup завершён");
             Ok(())
         })
+        .on_page_load(|_webview, payload| {
+            log_msg(&format!(
+                "Загрузка страницы: {} ({:?})",
+                payload.url(),
+                payload.event()
+            ));
+        })
         .invoke_handler(tauri::generate_handler![
             commands::get_history,
             commands::get_settings,
@@ -363,6 +364,7 @@ fn main() {
             commands::get_image_url,
             commands::get_image_data_url,
             commands::get_thumbnail_data_url,
+            commands::set_preview_window,
             commands::get_storage_info,
             commands::toggle_window,
             commands::hide_window,
@@ -482,7 +484,7 @@ fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
         (w, h, x, y)
     } else {
         let w = work_w;
-        let h = 280;
+        let h = 320;
         let x = work_left;
         let y = work_bottom - h;
         (w, h, x, y)

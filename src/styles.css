@@ -90,7 +90,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 0 1 200px;
+  flex: 0 1 240px;
   min-width: 0;
   padding: 4px 8px;
   background: var(--surface);
@@ -106,7 +106,7 @@ html, body {
   border: none;
   outline: none;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 14px;
   caret-color: var(--accent);
 }
 
@@ -161,7 +161,7 @@ html, body {
   gap: 4px;
   padding: 3px 8px;
   border-radius: 5px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
@@ -172,7 +172,7 @@ html, body {
 .tab-item.active { color: var(--accent); background: rgba(99,102,241,0.1); }
 
 .tab-count {
-  font-size: 9px;
+  font-size: 10px;
   padding: 0 4px;
   border-radius: 6px;
   background: rgba(255,255,255,0.06);
@@ -196,8 +196,8 @@ html, body {
 /* 底部模式：横向滚动 */
 .bottom-scroll {
   display: flex;
-  gap: 10px;
-  padding: 12px 16px 12px 12px;
+  gap: 12px;
+  padding: 12px 18px 12px 14px;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x proximity;
@@ -246,11 +246,11 @@ html, body {
 
 /* 底部模式卡片 */
 .bottom-card {
-  flex: 0 0 175px;
-  width: 175px;
-  height: 150px;
-  min-height: 150px;
-  max-height: 150px;
+  flex: 0 0 270px;
+  width: 270px;
+  height: 210px;
+  min-height: 210px;
+  max-height: 210px;
   background: var(--card-bg);
   border: 0.5px solid var(--card-border);
   border-radius: var(--radius-md);
@@ -300,7 +300,7 @@ html, body {
 /* 卡片内容 */
 .card-content {
   flex: 1;
-  padding: 10px 12px;
+  padding: 12px 14px;
   overflow: hidden;
   min-height: 0;
   display: flex;
@@ -308,7 +308,7 @@ html, body {
 }
 
 /* Keep the first text line clear of the always-visible delete button. */
-.card-content:not(.image-content) { padding-right: 32px; }
+.card-content:not(.image-content) { padding-right: 38px; }
 
 .card-content.image-content {
   padding: 0;
@@ -317,9 +317,9 @@ html, body {
 }
 
 .card-text {
-  font-size: 12.5px;
+  font-size: 14.5px;
   color: var(--text-primary);
-  line-height: 1.45;
+  line-height: 1.5;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -350,15 +350,15 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  height: 24px;
-  padding: 3px 10px 5px;
+  height: 30px;
+  padding: 4px 12px 6px;
   flex-shrink: 0;
   overflow: hidden;
   white-space: nowrap;
 }
 
 .card-time {
-  font-size: 10px;
+  font-size: 11.5px;
   color: var(--text-tertiary);
   min-width: 0;
   overflow: hidden;
@@ -368,8 +368,8 @@ html, body {
 }
 
 .card-type-badge {
-  font-size: 9px;
-  padding: 1px 5px;
+  font-size: 10.5px;
+  padding: 2px 6px;
   border-radius: 4px;
   background: rgba(255,255,255,0.06);
   color: var(--text-tertiary);
@@ -505,7 +505,7 @@ html, body {
   justify-content: space-between;
   padding: 4px 12px;
   border-top: 0.5px solid rgba(255, 255, 255, 0.06);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-tertiary);
   flex-shrink: 0;
   background: rgba(255,255,255,0.02);
@@ -1488,13 +1488,19 @@ html, body {
 .edit-hint { font-size: 10px; color: var(--text-tertiary); margin-top: 6px; }
 
 /* ─── Предпросмотр записи ─────────────────────────────────────── */
-.preview-overlay { z-index: 2500; }
-.preview-dialog { width: 760px; }
+.preview-overlay { z-index: 2500; padding: 12px; }
+.preview-dialog { width: min(1000px, 94vw); max-width: 94vw; max-height: 94vh; }
+.preview-dialog.image-mode { width: min(2600px, 96vw); max-width: 96vw; height: 94vh; }
+.preview-dialog.image-mode .preview-body {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+}
 .preview-body { user-select: text; }
 
 .preview-text {
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
   padding: 4px 2px 8px;
@@ -1513,12 +1519,27 @@ html, body {
   margin-bottom: 10px;
 }
 
+.preview-dialog.image-mode .preview-image-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  margin-bottom: 0;
+  background: transparent;
+}
+
 .preview-image {
   max-width: 100%;
-  max-height: 56vh;
+  max-height: calc(94vh - 170px);
   object-fit: contain;
   border-radius: 4px;
   display: block;
+}
+
+.preview-dialog.image-mode .preview-image {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
 }
 
 .preview-loading, .preview-error {

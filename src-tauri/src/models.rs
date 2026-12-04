@@ -191,7 +191,50 @@ pub fn save_settings(s: &AppSettings) {
 // ─── 图片保存与缩略图 ──────────────────────────────────────────
 
 /// 缩略图最大宽度
-const THUMB_MAX_WIDTH: u32 = 200;
+const THUMB_MAX_WIDTH: u32 = 800;
+
+/// Ширина PNG из заголовка IHDR, без полного декодирования картинки.
+pub fn png_width(data: &[u8]) -> Option<u32> {
+    const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    if data.len() < 24 || data[..8] != SIGNATURE {
+        return None;
+    }
+    Some(u32::from_be_bytes([data[16], data[17], data[18], data[19]]))
+}
+
+/// Возвращает миниатюру записи, пересоздавая её из оригинала,
+/// если она отсутствует или была сделана в старом мелком размере.
+pub fn ensure_thumbnail(item_id: i64) -> Option<PathBuf> {
+    let dir = images_dir();
+    let thumb_path = dir.join(format!("thumb_{}.png", item_id));
+    let orig_path = dir.join(format!("{}.png", item_id));
+
+    let thumb_width = fs::read(&thumb_path).ok().and_then(|d| png_width(&d));
+    let orig_width = fs::read(&orig_path).ok().and_then(|d| png_width(&d));
+    let target_width = orig_width.map(|w| w.min(THUMB_MAX_WIDTH));
+
+    if let (Some(thumb), Some(target)) = (thumb_width, target_width) {
+        if thumb >= target {
+            return Some(thumb_path);
+        }
+    }
+
+    if orig_path.exists() {
+        if let Ok(data) = fs::read(&orig_path) {
+            generate_and_save_thumbnail(&data, item_id);
+            if thumb_path.exists() {
+                return Some(thumb_path);
+            }
+        }
+        return Some(orig_path);
+    }
+
+    if thumb_path.exists() {
+        Some(thumb_path)
+    } else {
+        None
+    }
+}
 
 #[allow(dead_code)]
 pub fn save_clipboard_image(data: &[u8], item_id: i64) -> Option<String> {

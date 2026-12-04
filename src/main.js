@@ -309,6 +309,8 @@ let searchText = '';
 let activeTab = 'all';
 let activeTag = null;
 let selectedId = null;
+// Клип под курсором: пробел открывает превью именно его, как в проводнике.
+let hoveredCardId = null;
 let showSettings = false;
 let toast = null;
 let toastTimer = null;
@@ -321,6 +323,24 @@ let confirmDialog = null; // { message, okText, onConfirm, onCancel }
 let storageInfo = null; // { totalSizeMb, imageCount }
 let editDialog = null; // { id, tags: [], note, tagInput }
 let previewState = null; // { id, imageSrc, loading, error }
+let previewWindowExpanded = false;
+
+// Пока открыт предпросмотр, окно разворачивается почти на весь экран:
+// иначе в нижней панели высотой 280 px ничего не разглядеть.
+function enterPreviewWindow() {
+  if (previewWindowExpanded) return;
+  previewWindowExpanded = true;
+  invoke('set_preview_window', { enabled: true }).catch((e) => {
+    console.error(e);
+    previewWindowExpanded = false;
+  });
+}
+
+function exitPreviewWindow() {
+  if (!previewWindowExpanded) return;
+  previewWindowExpanded = false;
+  invoke('set_preview_window', { enabled: false }).catch((e) => console.error(e));
+}
 let settingsLanguageSnapshot = 'ru';
 let settingsError = '';
 let historyRefreshTimer = null;
@@ -506,7 +526,10 @@ function scheduleHistoryRefresh() {
 
 function syncOpenDialogs() {
   if (editDialog && !history.some(item => item.id === editDialog.id)) editDialog = null;
-  if (previewState && !history.some(item => item.id === previewState.id)) previewState = null;
+  if (previewState && !history.some(item => item.id === previewState.id)) {
+    previewState = null;
+    exitPreviewWindow();
+  }
 }
 
 async function init() {
@@ -548,6 +571,10 @@ async function init() {
   listen('window-shown', () => {
     playWindowShowAnimation();
     refreshVisibleTimes();
+    // The window may have been hidden from a global shortcut while a preview
+    // was open. Reopening should always start from the list, at the normal size.
+    hoveredCardId = null;
+    if (previewState) closePreview();
     if (!showSettings && !editDialog && !previewState && !confirmDialog) {
       focusMainView();
     }
@@ -825,6 +852,7 @@ function addTagTo(tags, raw) {
 function openEditDialog(id) {
   const item = history.find(i => i.id === id);
   if (!item) return;
+  exitPreviewWindow();
   previewState = null;
   editDialog = {
     id,
@@ -902,6 +930,7 @@ function openPreview(id) {
     loading: isImage && !cached,
     error: null,
   };
+  enterPreviewWindow();
   render();
   if (isImage && !cached) loadPreviewImage(id);
 }
@@ -933,6 +962,7 @@ async function loadPreviewImage(id) {
 
 function closePreview() {
   previewState = null;
+  exitPreviewWindow();
   render();
   focusMainView();
 }
@@ -1017,7 +1047,6 @@ function render() {
 
   app.innerHTML = `
     <div class="${layoutClass}" style="display:flex;flex-direction:column;height:100%;">
-      ${updateInfo?.available ? renderUpdateBanner() : ''}
 
       <div class="top-bar">
         <div class="search-bar">
@@ -1429,17 +1458,6 @@ function renderSettings() {
             <span class="about-name">ClipMate</span>
             ${appVersion ? `<span class="about-version">v${appVersion}</span>` : ''}
           </div>
-          <button class="btn-check-update ${checkingUpdate ? 'checking' : ''}" id="btn-check-update" ${checkingUpdate ? 'disabled' : ''}>
-            ${checkingUpdate ? t('settings.checking') : t('settings.checkUpdate')}
-          </button>
-          ${updateInfo && !updateInfo.available && !updateInfo.error ? `<span class="update-result-text">${t('settings.upToDate')}</span>` : ''}
-          ${updateInfo?.error ? `<span class="update-result-text error">${escapeHtml(typeof updateInfo.error === 'string' ? updateInfo.error : t('settings.checkFailed'))}</span>` : ''}
-          ${updateInfo?.available ? `
-            <div class="update-available-inline">
-              <span>${t('settings.newAvailable', { v: updateInfo.latest_version })}</span>
-              <a href="${updateInfo.download_url}" target="_blank">${t('settings.goDownload')}</a>
-            </div>
-          ` : ''}
         </div>
       </div>
 
@@ -1528,7 +1546,7 @@ function renderPreviewDialog() {
 
   return `
     <div class="modal-overlay preview-overlay" id="preview-overlay">
-      <div class="modal-dialog preview-dialog">
+      <div class="modal-dialog preview-dialog${isImage ? ' image-mode' : ''}">
         <div class="modal-header">
           <span class="modal-title">${t('preview.title')}</span>
           <span class="card-type-badge ${getContentType(item)}">${typeLabel(item)}</span>
@@ -1646,6 +1664,7 @@ async function loadStorageInfo() {
 
 function openSettings() {
   editDialog = null;
+  exitPreviewWindow();
   previewState = null;
   settingsLanguageSnapshot = settings.language;
   settingsError = '';
@@ -1706,6 +1725,18 @@ function setupDelegatedEvents() {
     card.classList.add('selected');
     selectedId = id;
     focusMainView();
+  });
+
+  app.addEventListener('pointerover', (e) => {
+    const card = e.target.closest?.('.clip-card');
+    hoveredCardId = card ? Number(card.dataset.id) : null;
+  });
+
+  app.addEventListener('pointerout', (e) => {
+    const card = e.target.closest?.('.clip-card');
+    if (!card) return;
+    if (card.contains(e.relatedTarget)) return;
+    if (hoveredCardId === Number(card.dataset.id)) hoveredCardId = null;
   });
 
   app.addEventListener('dblclick', (e) => {
@@ -1861,6 +1892,7 @@ function bindPreviewEvents() {
     if (!previewState) return;
     const id = previewState.id;
     previewState = null;
+    exitPreviewWindow();
     render();
     try {
       await invoke('copy_item', { itemId: id });
@@ -1874,6 +1906,7 @@ function bindPreviewEvents() {
     if (!previewState) return;
     const id = previewState.id;
     previewState = null;
+    exitPreviewWindow();
     render();
     handlePaste(id);
   });
@@ -1908,8 +1941,6 @@ function bindSettingsEvents() {
     settings.showStatusBar = !settings.showStatusBar;
     e.currentTarget.classList.toggle('active');
   });
-
-  document.getElementById('btn-check-update')?.addEventListener('click', handleCheckUpdate);
 
   document.getElementById('recorder-toggle')?.addEventListener('click', () => startRecording('toggle'));
   document.getElementById('recorder-settings')?.addEventListener('click', () => startRecording('settings'));
@@ -1954,6 +1985,13 @@ function setupKeyboardNav() {
   document.addEventListener('keydown', (e) => {
     // Модальные окна перехватывают ESC
     if (previewState) {
+      // Пробел открывает превью, он же его и закрывает. Повторы удержания
+      // игнорируем, иначе зажатая клавиша мигает окном туда-обратно.
+      if (e.key === ' ' && !e.repeat) {
+        e.preventDefault();
+        closePreview();
+        return;
+      }
       if (e.key === 'Escape') closePreview();
       return;
     }
@@ -2004,9 +2042,13 @@ function setupKeyboardNav() {
     const selectByOffset = (offset) => {
       e.preventDefault();
       const idx = items.findIndex(i => i.id === selectedId);
-      let newIdx;
-      if (idx === -1) newIdx = offset < 0 ? items.length - 1 : 0;
-      else newIdx = (idx + offset + items.length) % items.length;
+      // Без выделения любая стрелка начинает с первой карточки, на краях
+      // список не зацикливается — иначе полоса улетает в другой конец.
+      const newIdx = idx === -1 ? 0 : Math.min(items.length - 1, Math.max(0, idx + offset));
+      if (newIdx === idx) {
+        scrollToSelected();
+        return;
+      }
       selectedId = items[newIdx].id;
       document.querySelectorAll('.clip-card').forEach(c => c.classList.toggle('selected', Number(c.dataset.id) === selectedId));
       scrollToSelected();
@@ -2022,10 +2064,15 @@ function setupKeyboardNav() {
       return;
     }
 
-    // Space opens preview for the selected item
-    if (e.key === ' ' && selectedId && !isInteractive) {
+    // Space opens preview for the clip under the cursor, else for the selected one
+    if (e.key === ' ' && !isInteractive && !e.repeat) {
+      const hovered = items.some(i => i.id === hoveredCardId) ? hoveredCardId : null;
+      const targetId = hovered ?? selectedId;
+      if (!targetId) return;
       e.preventDefault();
-      openPreview(selectedId);
+      selectedId = targetId;
+      document.querySelectorAll('.clip-card').forEach(c => c.classList.toggle('selected', Number(c.dataset.id) === targetId));
+      openPreview(targetId);
       return;
     }
 
@@ -2045,10 +2092,27 @@ function setupKeyboardNav() {
 }
 
 function scrollToSelected() {
-  requestAnimationFrame(() => {
-    const el = document.querySelector('.clip-card.selected');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-  });
+  const el = document.querySelector('.clip-card.selected');
+  if (!el) return;
+  const container = el.closest('.bottom-scroll, .right-scroll');
+  if (!container) return;
+
+  const horizontal = container.classList.contains('bottom-scroll');
+  const pad = 12;
+  const box = container.getBoundingClientRect();
+  const card = el.getBoundingClientRect();
+
+  if (horizontal) {
+    let target = container.scrollLeft;
+    if (card.left < box.left + pad) target += card.left - box.left - pad;
+    else if (card.right > box.right - pad) target += card.right - box.right + pad;
+    if (target !== container.scrollLeft) container.scrollTo({ left: target, behavior: 'auto' });
+  } else {
+    let target = container.scrollTop;
+    if (card.top < box.top + pad) target += card.top - box.top - pad;
+    else if (card.bottom > box.bottom - pad) target += card.bottom - box.bottom + pad;
+    if (target !== container.scrollTop) container.scrollTo({ top: target, behavior: 'auto' });
+  }
 }
 
 // ─── Старт ─────────────────────────────────────────────────────

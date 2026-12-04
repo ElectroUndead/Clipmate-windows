@@ -1,4 +1,5 @@
 use std::fs;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use base64::Engine;
@@ -118,7 +119,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
             let (w, h, x, y) = if is_right {
                 (360, work_h, work_right - 360, work_top)
             } else {
-                (work_w, 280, work_left, work_bottom - 280)
+                (work_w, 320, work_left, work_bottom - 320)
             };
             let _ = window.set_size(tauri::LogicalSize::new(w as f64, h as f64));
             let _ = window.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
@@ -341,21 +342,11 @@ pub fn get_image_data_url(item_id: i64) -> Result<String, String> {
 /// 获取缩略图 data URL（用于卡片显示，大幅减少内存占用）
 #[tauri::command]
 pub fn get_thumbnail_data_url(item_id: i64) -> Result<String, String> {
-    let dir = images_dir();
-    // 优先读缩略图，不存在则 fallback 到原图
-    let thumb_path = dir.join(format!("thumb_{}.png", item_id));
-    let (path, is_thumb) = if thumb_path.exists() {
-        (thumb_path, true)
-    } else {
-        let orig_path = dir.join(format!("{}.png", item_id));
-        if orig_path.exists() {
-            (orig_path, false)
-        } else {
-            return Err(format!("Изображение {} не найдено", item_id));
-        }
-    };
+    let path = ensure_thumbnail(item_id)
+        .ok_or_else(|| format!("Изображение {} не найдено", item_id))?;
 
-    let data = fs::read(&path).map_err(|e| format!("Не удалось прочитать {}: {}", if is_thumb { "миниатюру" } else { "изображение" }, e))?;
+    let data = fs::read(&path)
+        .map_err(|e| format!("Не удалось прочитать {}: {}", path.display(), e))?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(&data);
     Ok(format!("data:image/png;base64,{}", b64))
 }
@@ -400,6 +391,72 @@ pub fn get_image_url(item_id: i64) -> String {
     } else {
         String::new()
     }
+}
+
+// Геометрия окна до открытия предпросмотра: (x, y, ширина, высота) в физических пикселях.
+pub(crate) static PREVIEW_WINDOW_GEOMETRY: Mutex<Option<(i32, i32, u32, u32)>> = Mutex::new(None);
+
+/// Разворачивает окно на время предпросмотра и возвращает прежний размер и позицию после него.
+#[tauri::command]
+pub fn set_preview_window(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "Окно не найдено".to_string())?;
+
+    if enabled {
+        let already_open = PREVIEW_WINDOW_GEOMETRY
+            .lock()
+            .map(|g| g.is_some())
+            .unwrap_or(false);
+
+        if !already_open {
+            let size = window.inner_size().map_err(|e| e.to_string())?;
+            let pos = window.outer_position().map_err(|e| e.to_string())?;
+            *PREVIEW_WINDOW_GEOMETRY.lock().unwrap() =
+                Some((pos.x, pos.y, size.width, size.height));
+        }
+
+        let (left, top, right, bottom) = get_work_area();
+        let work_w = (right - left).max(1) as f64;
+        let work_h = (bottom - top).max(1) as f64;
+        let w = (work_w * 0.94).round() as u32;
+        let h = (work_h * 0.94).round() as u32;
+        let x = left + ((work_w - w as f64) / 2.0).round() as i32;
+        let y = top + ((work_h - h as f64) / 2.0).round() as i32;
+
+        let _ = window.set_resizable(true);
+        window
+            .set_size(tauri::PhysicalSize::new(w, h))
+            .map_err(|e| e.to_string())?;
+        window
+            .set_position(tauri::PhysicalPosition::new(x, y))
+            .map_err(|e| e.to_string())?;
+        // Разворот окна на Windows снимает фокус; без этого окно спряталось бы
+        // по обработчику потери фокуса.
+        let _ = window.set_focus();
+        crate::models::log_msg(&format!(
+            "Предпросмотр: окно {}x{} в ({}, {}), сохранено {:?}",
+            w,
+            h,
+            x,
+            y,
+            PREVIEW_WINDOW_GEOMETRY.lock().unwrap()
+        ));
+    } else {
+        let saved = PREVIEW_WINDOW_GEOMETRY.lock().unwrap().take();
+        if let Some((x, y, w, h)) = saved {
+            window
+                .set_size(tauri::PhysicalSize::new(w, h))
+                .map_err(|e| e.to_string())?;
+            window
+                .set_position(tauri::PhysicalPosition::new(x, y))
+                .map_err(|e| e.to_string())?;
+        }
+        let _ = window.set_resizable(false);
+        crate::models::log_msg("Предпросмотр закрыт, окно возвращено в полосу");
+    }
+
+    Ok(())
 }
 
 #[tauri::command]
