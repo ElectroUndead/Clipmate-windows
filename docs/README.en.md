@@ -38,8 +38,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **Built-in SVG icons** — one stroked icon set using `currentColor`, with no external images or icon fonts.
 - **Text, links, images and folders** — image thumbnails and previews; a folder can hold clips of different types. Folders appear as filter chips and card badges; the folder button or the folder field in the dialog moves a clip.
 - **Notes, tags and editing** — the “Note and tags” dialog changes the text or URL itself and adds a description and tags; tags double as filters.
-- **Client grouping** — `client:` tags collect a client's clips under the Clients tab.
-- **Field-scoped search** — `tag:`, `note:`, `type:` (`text`, `link`, `image`) plus compact SVG type filters: All, Pinned, Clients, Text, Links and Images.
+- **Field-scoped search** — `tag:`, `note:`, `type:` (`text`, `link`, `image`) plus compact SVG type filters: All, Pinned, Text, Links and Images.
 - **Pinned clips** — kept at the top; keys `1`–`9` paste the matching slot.
 - **Templates** — clips tagged `tpl:` with `{{ticket}}`, `{{name}}`, `{{client}}`, `{{phone}}` and `{{email}}` fields open a fill-in dialog and paste the result.
 - **Incognito mode** — the “Do not record new copies” switch pauses clipboard capture.

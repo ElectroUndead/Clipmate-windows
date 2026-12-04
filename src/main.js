@@ -55,8 +55,6 @@ const I18N = {
     'status.ctrlClick': 'пакет',
     'toast.noSelection': 'Сначала выделите записи',
 
-    'tab.client': 'Клиенты',
-    'client.ungrouped': 'Без клиента',
 
     'template.title': 'Шаблон: заполнить поля',
     'template.paste': 'Вставить',
@@ -237,8 +235,6 @@ const I18N = {
     'status.ctrlClick': 'sequence',
     'toast.noSelection': 'Select clips first',
 
-    'tab.client': 'Clients',
-    'client.ungrouped': 'No client',
 
     'template.title': 'Fill in the template',
     'template.paste': 'Paste',
@@ -406,7 +402,6 @@ const ICON_PATHS = {
   pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m4 17 5-5 4 4 3-3 4 4"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20l1.1-1.1"/>',
-  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/>',
   gift: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12"/><path d="M12 9S9 4 6.5 5.5 9 9 12 9zM12 9s3-5 5.5-3.5S15 9 12 9z"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
 };
@@ -1172,22 +1167,6 @@ async function pasteSelectedSequence() {
   render();
 }
 
-function clientGroup(item) {
-  const tag = itemTags(item).find(t => /^client:\s*\S/i.test(t));
-  return tag ? tag.replace(/^client:\s*/i, '') : t('client.ungrouped');
-}
-
-function groupByClient(items) {
-  const groups = new Map();
-  for (const item of items) {
-    const name = clientGroup(item);
-    if (!groups.has(name)) groups.set(name, []);
-    groups.get(name).push(item);
-  }
-  return [...groups.entries()].sort((a, b) =>
-    a[0].localeCompare(b[0], currentLang() === 'en' ? 'en' : 'ru'));
-}
-
 function itemFolder(item) {
   return typeof item?.folder === 'string' ? item.folder.trim() : '';
 }
@@ -1254,7 +1233,6 @@ function getDisplayItems() {
   }
   switch (activeTab) {
     case 'pinned': return items.filter(i => i.pinned);
-    case 'client': return items;
     case 'text': return items.filter(i => i.content.type === 'text' && !isUrl(i.content.content));
     case 'link': return items.filter(i => i.content.type === 'text' && isUrl(i.content.content));
     case 'image': return items.filter(i => i.content.type === 'image');
@@ -1696,12 +1674,10 @@ function render() {
   const textCount = history.filter(i => i.content.type === 'text' && !isUrl(i.content.content)).length;
   const linkCount = history.filter(i => i.content.type === 'text' && isUrl(i.content.content)).length;
   const imageCount = history.filter(i => i.content.type === 'image').length;
-  const clientCount = new Set(history.map(clientGroup)).size;
 
   const tabs = [
     { id: 'all', label: t('tab.all'), count: history.length, icon: 'clipboard' },
     { id: 'pinned', label: t('tab.pinned'), count: pinned, icon: 'pin' },
-    { id: 'client', label: t('tab.client'), count: clientCount, icon: 'users' },
     { id: 'text', label: t('tab.text'), count: textCount, icon: 'note' },
     { id: 'link', label: t('tab.link'), count: linkCount, icon: 'link' },
     { id: 'image', label: t('tab.image'), count: imageCount, icon: 'image' },
@@ -1755,8 +1731,6 @@ function render() {
             <span class="empty-icon">${icon('clipboard')}</span>
             <span>${searchText || activeTag || activeFolder || activeTab !== 'all' ? t('empty.noResults') : t('empty.noHistory')}</span>
           </div>
-        ` : activeTab === 'client' ? `
-          <div class="${isRight ? 'right-scroll' : 'bottom-scroll'} client-groups"></div>
         ` : isRight ? `
           <div class="right-scroll"></div>
         ` : `
@@ -1796,8 +1770,7 @@ function render() {
     cardList = prevCardList;
   }
   if (cardList && items.length > 0) {
-    if (activeTab === 'client') reconcileClientGroups(cardList, items, isRight);
-    else reconcileCardList(cardList, items, isRight);
+    reconcileCardList(cardList, items, isRight);
   }
 
   bindMainEvents();
@@ -1905,34 +1878,6 @@ function reconcileCardList(container, items, isRight) {
     existing.delete(item.id);
   }
   for (const card of existing.values()) card.remove();
-}
-
-function reconcileClientGroups(container, items, isRight) {
-  const groups = groupByClient(items);
-  const existing = new Map();
-  for (const section of container.children) {
-    if (section.classList.contains('client-group')) existing.set(section.dataset.client, section);
-  }
-
-  // Keep group sections and their card nodes; only their order changes when a
-  // new client tag appears. Rebuilding them would repaint every thumbnail.
-  let next = container.firstChild;
-  for (const [name, groupItems] of groups) {
-    let section = existing.get(name);
-    if (!section) {
-      section = document.createElement('section');
-      section.className = 'client-group';
-      section.dataset.client = name;
-      section.innerHTML = '<h3 class="client-group-title"></h3><div class="client-group-list"></div>';
-    }
-    const title = section.querySelector('.client-group-title');
-    if (title && title.textContent !== name) title.textContent = name;
-    reconcileCardList(section.querySelector('.client-group-list'), groupItems, isRight);
-    existing.delete(name);
-    if (section === next) next = next.nextSibling;
-    else container.insertBefore(section, next);
-  }
-  for (const section of existing.values()) section.remove();
 }
 
 function restoreViewState(state) {
