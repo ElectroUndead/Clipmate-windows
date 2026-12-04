@@ -70,7 +70,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 | `Ctrl + left-click` / ☑️ / “Select all” button | Add a clip to the sequence; repeat the action to deselect |
 | `Drag a card into an input field` | Paste that clip or the whole sequence |
 | `L` | Paste the marked sequence (key customizable) |
-| `Esc` | Close the panel (key customizable; Esc always works in dialogs) |
+| `Esc` | First clears the batch selection, a second press closes the panel (key customizable; Esc always works in dialogs) |
 
 Every shortcut can be reassigned in settings: the three global hotkeys live in the Shortcuts section, and all other action keys and key lists live in the In-app keys section. The status bar shows the current values.
 

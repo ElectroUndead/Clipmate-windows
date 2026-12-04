@@ -1082,6 +1082,14 @@ function toggleSelectAll() {
   render();
 }
 
+function clearMultiSelection() {
+  if (multiSelected.size === 0) return false;
+  multiSelected.clear();
+  syncKeepOpen();
+  render();
+  return true;
+}
+
 function getSequenceText(ids) {
   // Keep clipboard order stable: history is chronological, not filtered order.
   return history.filter(item => ids.has(item.id)).map(getContentText).join('\n');
@@ -3027,6 +3035,10 @@ function setupKeyboardNav() {
     }
 
     if (e.key === 'Escape' || customClose) {
+      e.preventDefault();
+      // First Esc (or the custom close key) drops the whole batch selection;
+      // a second one closes the panel. Dialogs above keep their own Esc handling.
+      if (clearMultiSelection()) return;
       handleHideWindow();
       return;
     }
