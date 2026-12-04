@@ -83,6 +83,9 @@ pub struct AppSettings {
     pub mask_pii: bool,
     #[serde(default = "default_true", alias = "capture_enabled")]
     pub capture_enabled: bool,
+    /// Не закрывать окно при потере фокуса и держать его поверх других.
+    #[serde(default = "default_true", alias = "pin_window")]
+    pub pin_window: bool,
     /// Куда сохранять новые скриншоты. None = стандартная папка приложения.
     #[serde(default, alias = "screenshots_dir")]
     pub screenshots_dir: Option<String>,
@@ -163,6 +166,7 @@ impl Default for AppSettings {
             language: default_language(),
             mask_pii: true,
             capture_enabled: true,
+            pin_window: true,
             screenshots_dir: None,
         }
     }

@@ -236,6 +236,11 @@ fn main() {
                 // 确保窗口不出现在任务栏（只显示托盘图标）
                 let _ = window.set_skip_taskbar(true);
 
+                // По умолчанию окно не прячется при потере фокуса и остаётся
+                // поверх других окон, чтобы его можно было закрыть только
+                // намеренно (Esc, трей или глобальная горячая клавиша).
+                let _ = window.set_always_on_top(settings_clone.pin_window);
+
                 // 初始显示时触发入场动画
                 let _ = window.emit("window-shown", ());
 
@@ -272,7 +277,10 @@ fn main() {
                                         let keep_open = app_h.try_state::<AppState>()
                                             .and_then(|s| s.keep_open.lock().ok().map(|v| *v))
                                             .unwrap_or(false);
-                                        if keep_open {
+                                        let pin_window = app_h.try_state::<AppState>()
+                                            .and_then(|s| s.settings.lock().ok().map(|s| s.pin_window))
+                                            .unwrap_or(false);
+                                        if keep_open || pin_window {
                                             return;
                                         }
                                         // Пока открыт предпросмотр, окно специально

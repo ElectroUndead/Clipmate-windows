@@ -115,6 +115,7 @@ const I18N = {
     'settings.group.general': 'Общие',
     'settings.autostart': 'Запуск при входе в Windows',
     'settings.showStatusBar': 'Показывать строку состояния',
+    'settings.pinWindow': 'Не закрывать при потере фокуса',
     'settings.maskPii': 'Маскировать e-mail',
     'settings.incognito': 'Не записывать новые копирования',
     'settings.maxItems': 'Максимум записей',
@@ -296,6 +297,7 @@ const I18N = {
     'settings.group.general': 'General',
     'settings.autostart': 'Start with Windows',
     'settings.showStatusBar': 'Show status bar',
+    'settings.pinWindow': 'Keep open when focus is lost',
     'settings.maskPii': 'Mask e-mails',
     'settings.incognito': 'Do not record new copies',
     'settings.maxItems': 'Maximum items',
@@ -534,6 +536,7 @@ const DEFAULT_SETTINGS = {
   monitorIndex: null,
   maxItems: 200,
   showStatusBar: true,
+  pinWindow: true,
   theme: 'dark',
   autoStart: false,
   toggleShortcut: 'Ctrl+Shift+V',
@@ -763,6 +766,9 @@ function normalizeSettings(raw) {
     const index = Number(merged.monitorIndex);
     merged.monitorIndex = Number.isInteger(index) && index >= 0 ? index : null;
   }
+  const pinWindow = merged.pinWindow ?? merged.pin_window;
+  merged.pinWindow = typeof pinWindow === 'boolean' ? pinWindow : DEFAULT_SETTINGS.pinWindow;
+  delete merged.pin_window;
   const screenshotsDir = merged.screenshotsDir ?? merged.screenshots_dir;
   merged.screenshotsDir = typeof screenshotsDir === 'string' && screenshotsDir.trim()
     ? screenshotsDir.trim()
@@ -2101,6 +2107,10 @@ function renderSettings() {
             <div class="toggle ${settings.showStatusBar ? 'active' : ''}" id="setting-statusbar"></div>
           </div>
           <div class="settings-row">
+            <span class="settings-label">${t('settings.pinWindow')}</span>
+            <div class="toggle ${settings.pinWindow ? 'active' : ''}" id="setting-pin"></div>
+          </div>
+          <div class="settings-row">
             <span class="settings-label">${t('settings.maskPii')}</span>
             <div class="toggle ${settings.maskPii ? 'active' : ''}" id="setting-maskpii"></div>
           </div>
@@ -2905,6 +2915,11 @@ function bindSettingsEvents() {
 
   document.getElementById('setting-statusbar')?.addEventListener('click', (e) => {
     settings.showStatusBar = !settings.showStatusBar;
+    e.currentTarget.classList.toggle('active');
+  });
+
+  document.getElementById('setting-pin')?.addEventListener('click', (e) => {
+    settings.pinWindow = !settings.pinWindow;
     e.currentTarget.classList.toggle('active');
   });
 

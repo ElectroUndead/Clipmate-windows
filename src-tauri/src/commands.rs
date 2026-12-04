@@ -230,6 +230,9 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
     }
     save_settings(&new_settings);
     set_screenshots_dir(new_settings.screenshots_dir.as_deref());
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_always_on_top(new_settings.pin_window);
+    }
 
     // max_items 变小时裁剪历史
     {
