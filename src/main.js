@@ -42,6 +42,16 @@ const I18N = {
     'card.preview': 'Предпросмотр',
     'card.reveal': 'Показать телефон и e-mail',
     'card.hideData': 'Скрыть телефон и e-mail',
+    'card.template': 'Заполнить шаблон',
+
+    'template.title': 'Шаблон: заполнить поля',
+    'template.paste': 'Вставить',
+    'template.cancel': 'Отмена',
+    'template.field.ticket': 'Номер тикета',
+    'template.field.name': 'Имя клиента',
+    'template.field.client': 'Клиент',
+    'template.field.phone': 'Телефон',
+    'template.field.email': 'E-mail',
 
     'tags.filterLabel': 'Теги',
     'tags.all': 'Все',
@@ -166,6 +176,16 @@ const I18N = {
     'card.preview': 'Preview',
     'card.reveal': 'Reveal phone and e-mail',
     'card.hideData': 'Hide phone and e-mail',
+    'card.template': 'Fill template',
+
+    'template.title': 'Fill in the template',
+    'template.paste': 'Paste',
+    'template.cancel': 'Cancel',
+    'template.field.ticket': 'Ticket number',
+    'template.field.name': 'Customer name',
+    'template.field.client': 'Client',
+    'template.field.phone': 'Phone',
+    'template.field.email': 'E-mail',
 
     'tags.filterLabel': 'Tags',
     'tags.all': 'All',
@@ -347,6 +367,7 @@ let previewState = null; // { id, imageSrc, loading, error }
 let previewWindowExpanded = false;
 // Reveal is display-only: the stored clipboard text is untouched.
 let revealedPiiIds = new Set();
+let templateDialog = null; // { id, text, fields: [] }
 
 // Пока открыт предпросмотр, окно разворачивается почти на весь экран:
 // иначе в нижней панели высотой 280 px ничего не разглядеть.
@@ -526,7 +547,7 @@ async function refreshHistory() {
     // A full render() rebuilds every overlay, dropping the caret in the note
     // editor and the focused button in dialogs. Overlays re-render on close,
     // so defer the list update until then.
-    if (changed && !editDialog && !previewState && !showSettings && !confirmDialog) render();
+    if (changed && !editDialog && !previewState && !showSettings && !confirmDialog && !templateDialog) render();
   } catch (e) {
     console.error('History refresh failed:', e);
   } finally {
@@ -553,6 +574,7 @@ function scheduleHistoryRefresh() {
 
 function syncOpenDialogs() {
   if (editDialog && !history.some(item => item.id === editDialog.id)) editDialog = null;
+  if (templateDialog && !history.some(item => item.id === templateDialog.id)) templateDialog = null;
   if (previewState && !history.some(item => item.id === previewState.id)) {
     previewState = null;
     exitPreviewWindow();
@@ -738,6 +760,19 @@ function pinnedSlot(item) {
   return index < 0 ? null : index + 1;
 }
 
+function templateText(item) {
+  const text = getContentText(item);
+  return /^tpl:/i.test(text) ? text.slice(4) : null;
+}
+
+function templateFields(text) {
+  const fields = [];
+  for (const match of text.matchAll(/\{\{(\w+)\}\}/g)) {
+    if (!fields.includes(match[1])) fields.push(match[1]);
+  }
+  return fields;
+}
+
 function getAllTags() {
   const seen = new Set();
   const tags = [];
@@ -825,6 +860,17 @@ async function handlePaste(itemId) {
 
 async function handlePasteText(text) {
   try { await invoke('paste_text', { text }); } catch (e) { console.error(e); }
+}
+
+function openTemplateDialog(id) {
+  const item = history.find(i => i.id === id);
+  const text = item && templateText(item);
+  if (!text) return;
+  exitPreviewWindow();
+  previewState = null;
+  editDialog = null;
+  templateDialog = { id, text, fields: templateFields(text) };
+  render();
 }
 
 async function handleCopy(itemId) {
@@ -1189,6 +1235,7 @@ function render() {
     ${toast ? `<div class="toast">${escapeHtml(toast)}</div>` : ''}
     ${confirmDialog ? renderConfirmDialog() : ''}
     ${editDialog ? renderEditDialog() : ''}
+    ${templateDialog ? renderTemplateDialog() : ''}
     ${previewState ? renderPreviewDialog() : ''}
   `;
 
@@ -1369,6 +1416,7 @@ function cardActionButtons(item) {
   const canReveal = settings.maskPii && hasPii(getContentText(item));
   return `
     ${canReveal ? `<button class="card-action-btn" data-action="reveal" title="${revealLabel}" aria-label="${revealLabel}">${revealedPiiIds.has(item.id) ? '🔒' : '🔍'}</button>` : ''}
+    ${templateText(item) ? `<button class="card-action-btn" data-action="template" title="${escapeAttr(t('card.template'))}" aria-label="${escapeAttr(t('card.template'))}">📝</button>` : ''}
     <button class="card-action-btn" data-action="preview" title="${escapeAttr(t('card.preview'))}">👁</button>
     <button class="card-action-btn" data-action="edit" title="${escapeAttr(t('card.edit'))}">✏️</button>
     <button class="card-action-btn ${item.pinned ? 'pin-active' : ''}" data-action="pin" title="${escapeAttr(item.pinned ? t('card.unpin') : t('card.pin'))}">📌</button>
@@ -1642,6 +1690,33 @@ function renderEditDialog() {
   `;
 }
 
+function renderTemplateDialog() {
+  const fields = templateDialog.fields;
+  return `
+    <div class="modal-overlay" id="template-overlay">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <span class="modal-title">${t('template.title')}</span>
+          <button class="modal-close" id="template-close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="edit-summary"><span class="edit-summary-text">${escapeHtml(templateDialog.text)}</span></div>
+          ${fields.map(field => `
+            <div class="edit-field">
+              <label class="edit-label" for="template-field-${escapeAttr(field)}">${escapeHtml(t(`template.field.${field}`))}</label>
+              <input class="edit-input" id="template-field-${escapeAttr(field)}" data-template-field="${escapeAttr(field)}" type="text" maxlength="120" />
+            </div>
+          `).join('')}
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" id="template-cancel">${t('template.cancel')}</button>
+          <button class="btn-save" id="template-paste">${t('template.paste')}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderPreviewDialog() {
   const item = history.find(i => i.id === previewState.id);
   if (!item) return '';
@@ -1834,6 +1909,7 @@ function setupDelegatedEvents() {
       else if (action === 'pin') handlePin(id);
       else if (action === 'delete') handleDelete(id);
       else if (action === 'edit') openEditDialog(id);
+      else if (action === 'template') openTemplateDialog(id);
       else if (action === 'preview') openPreview(id);
       return;
     }
@@ -2030,6 +2106,27 @@ function bindPreviewEvents() {
     render();
     handlePaste(id);
   });
+  bindTemplateEvents();
+}
+
+function bindTemplateEvents() {
+  if (!templateDialog) return;
+  const close = () => { templateDialog = null; render(); focusMainView(); };
+  document.getElementById('template-close')?.addEventListener('click', close);
+  document.getElementById('template-cancel')?.addEventListener('click', close);
+  document.getElementById('template-overlay')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) close();
+  });
+  document.getElementById('template-paste')?.addEventListener('click', () => {
+    let text = templateDialog.text;
+    document.querySelectorAll('[data-template-field]').forEach((input) => {
+      text = text.replaceAll(`{{${input.dataset.templateField}}}`, input.value);
+    });
+    templateDialog = null;
+    render();
+    handlePasteText(text);
+  });
+  document.querySelector('[data-template-field]')?.focus();
 }
 
 function bindSettingsEvents() {
@@ -2129,6 +2226,15 @@ function setupKeyboardNav() {
         return;
       }
       if (e.key === 'Escape') closePreview();
+      return;
+    }
+    if (templateDialog) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        templateDialog = null;
+        render();
+        focusMainView();
+      }
       return;
     }
     if (editDialog) {
