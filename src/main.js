@@ -1044,9 +1044,9 @@ function templateFields(text) {
 }
 
 function syncKeepOpen() {
-  // Keep ClipMate visible while the operator clicks into the target field;
-  // otherwise auto-hide on focus loss makes the sequence paste unreachable.
-  const enabled = multiSelected.size > 0;
+  // Keep ClipMate visible while the operator clicks into the target field or
+  // while the preview is open; otherwise focus-loss auto-hide closes the panel.
+  const enabled = multiSelected.size > 0 || previewState !== null;
   invoke('set_keep_open', { enabled }).catch(e => console.error(e));
 }
 
@@ -1522,6 +1522,7 @@ function openPreview(id) {
     loading: isImage && !cached,
     error: null,
   };
+  syncKeepOpen();
   render();
   if (isImage && !cached) loadPreviewImage(id);
 }
@@ -1553,6 +1554,7 @@ async function loadPreviewImage(id) {
 
 function closePreview() {
   previewState = null;
+  syncKeepOpen();
   exitPreviewWindow();
   render();
   focusMainView();
