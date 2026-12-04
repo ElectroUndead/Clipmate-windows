@@ -132,6 +132,8 @@ const I18N = {
     'settings.toggleShortcutDesc': 'Глобальная горячая клавиша',
     'settings.settingsShortcut': 'Открыть настройки',
     'settings.settingsShortcutDesc': 'Внутри приложения',
+    'settings.sequenceShortcut': 'Пакетная вставка',
+    'settings.sequenceShortcutDesc': 'Глобальная горячая клавиша',
     'settings.recording': 'Нажмите сочетание…',
     'settings.shortcutUnset': 'Не задано',
     'settings.about': 'О программе',
@@ -297,6 +299,8 @@ const I18N = {
     'settings.toggleShortcutDesc': 'Global shortcut',
     'settings.settingsShortcut': 'Open settings',
     'settings.settingsShortcutDesc': 'In-app shortcut',
+    'settings.sequenceShortcut': 'Paste selected clips',
+    'settings.sequenceShortcutDesc': 'Global shortcut',
     'settings.recording': 'Press a key combination…',
     'settings.shortcutUnset': 'Not set',
     'settings.about': 'About',
@@ -506,6 +510,7 @@ const DEFAULT_SETTINGS = {
   autoStart: false,
   toggleShortcut: 'Ctrl+Shift+V',
   settingsShortcut: 'Ctrl+Shift+S',
+  sequenceShortcut: 'Ctrl+Shift+B',
   skipUpdateVersion: null,
   maxStorageMb: 200,
   maskPii: true,
@@ -528,7 +533,7 @@ let toastTimer = null;
 let updateInfo = null;
 let checkingUpdate = false;
 let appVersion = '';
-let recordingTarget = null; // 'toggle' | 'settings' | null
+let recordingTarget = null; // 'toggle' | 'settings' | 'sequence' | null
 let recordingKeys = '';
 let confirmDialog = null; // { message, okText, onConfirm, onCancel }
 let storageInfo = null; // { totalSizeMb, imageCount }
@@ -726,6 +731,11 @@ function normalizeSettings(raw) {
     ? screenshotsDir.trim()
     : null;
   delete merged.screenshots_dir;
+  const sequenceShortcut = merged.sequenceShortcut ?? merged.sequence_shortcut;
+  merged.sequenceShortcut = typeof sequenceShortcut === 'string' && sequenceShortcut.trim()
+    ? sequenceShortcut.trim()
+    : DEFAULT_SETTINGS.sequenceShortcut;
+  delete merged.sequence_shortcut;
   return merged;
 }
 
@@ -1587,7 +1597,7 @@ function render() {
             <span><span class="kbd">Enter</span> ${t('status.paste')}</span>
             <span><span class="kbd">Esc</span> ${t('status.close')}</span>
             <span><span class="kbd">1–9</span> ${t('status.slots')}</span>
-            <span><span class="kbd">L</span> / <span class="kbd">Ctrl+Shift+B</span> ${t('status.sequence')}</span>
+            <span><span class="kbd">L</span> / <span class="kbd">${escapeHtml(acceleratorToDisplay(settings.sequenceShortcut))}</span> ${t('status.sequence')}</span>
             <span><span class="kbd">Ctrl+click</span> ${t('status.ctrlClick')}</span>
           </div>
           <span class="version-badge">v${appVersion}</span>
@@ -2041,6 +2051,15 @@ function renderSettings() {
             </div>
             <button class="shortcut-recorder ${recordingTarget === 'settings' ? 'recording' : ''}" id="recorder-settings">
               ${recordingTarget === 'settings' ? (recordingKeys || t('settings.recording')) : acceleratorToDisplay(settings.settingsShortcut)}
+            </button>
+          </div>
+          <div class="shortcut-row">
+            <div class="shortcut-info">
+              <span class="settings-label">${t('settings.sequenceShortcut')}</span>
+              <span class="shortcut-desc">${t('settings.sequenceShortcutDesc')}</span>
+            </div>
+            <button class="shortcut-recorder ${recordingTarget === 'sequence' ? 'recording' : ''}" id="recorder-sequence">
+              ${recordingTarget === 'sequence' ? (recordingKeys || t('settings.recording')) : acceleratorToDisplay(settings.sequenceShortcut)}
             </button>
           </div>
         </div>
@@ -2753,6 +2772,7 @@ function bindSettingsEvents() {
 
   document.getElementById('recorder-toggle')?.addEventListener('click', () => startRecording('toggle'));
   document.getElementById('recorder-settings')?.addEventListener('click', () => startRecording('settings'));
+  document.getElementById('recorder-sequence')?.addEventListener('click', () => startRecording('sequence'));
 
   if (recordingTarget) {
     const handler = (e) => {
@@ -2774,6 +2794,7 @@ function bindSettingsEvents() {
       if (!['Control', 'Alt', 'Meta', 'Shift'].includes(e.key)) {
         if (recordingTarget === 'toggle') settings.toggleShortcut = acc;
         else if (recordingTarget === 'settings') settings.settingsShortcut = acc;
+        else if (recordingTarget === 'sequence') settings.sequenceShortcut = acc;
         recordingTarget = null;
         recordingKeys = '';
       }

@@ -10,6 +10,31 @@ use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 use crate::models::*;
 
+pub const DEFAULT_SEQUENCE_PASTE_SHORTCUT: &str = "Ctrl+Shift+B";
+
+/// Global shortcut for pasting the selected clips as one sequence. The
+/// selection lives in the webview, so the shortcut only asks it to paste.
+pub fn register_sequence_shortcut(app: &AppHandle, shortcut: &str) -> bool {
+    let gs = app.global_shortcut();
+    let _ = gs.unregister(shortcut);
+
+    if let Err(e) = gs.on_shortcut(shortcut, move |app, _shortcut, event| {
+        use tauri_plugin_global_shortcut::ShortcutState;
+        if event.state != ShortcutState::Pressed {
+            return;
+        }
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.emit("paste-sequence", ());
+        }
+    }) {
+        log_msg(&format!("Не удалось зарегистрировать хоткей пакетной вставки {}: {}", shortcut, e));
+        false
+    } else {
+        log_msg(&format!("Хоткей пакетной вставки зарегистрирован: {}", shortcut));
+        true
+    }
+}
+
 /// Рабочая область монитора, выбранного в настройках (None = основной).
 pub(crate) fn selected_work_area(app: &AppHandle) -> (i32, i32, i32, i32) {
     let configured = app.try_state::<AppState>().and_then(|state| {
@@ -188,12 +213,13 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 #[tauri::command]
 pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     // 检测快捷键变化
-    let old_shortcut = {
+    let (old_shortcut, old_sequence_shortcut) = {
         let settings = state.settings.lock().map_err(|e| e.to_string())?;
-        settings.toggle_shortcut.clone()
+        (settings.toggle_shortcut.clone(), settings.sequence_shortcut.clone())
     };
 
     let shortcut_changed = old_shortcut != new_settings.toggle_shortcut;
+    let sequence_shortcut_changed = old_sequence_shortcut != new_settings.sequence_shortcut;
 
     // 保存新设置
     let max_items = new_settings.max_items;
@@ -273,6 +299,26 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
             let _ = app.emit("settings-updated", ());
         } else {
             log_msg(&format!("Новая горячая клавиша зарегистрирована: {}", new_shortcut));
+        }
+    }
+
+    // The sequence shortcut is global too, so re-register it on save.
+    if sequence_shortcut_changed {
+        let _ = app.global_shortcut().unregister(old_sequence_shortcut.as_str());
+        let new_sequence = new_settings.sequence_shortcut.clone();
+        let registered = if new_sequence == new_settings.toggle_shortcut {
+            false
+        } else {
+            register_sequence_shortcut(&app, &new_sequence)
+        };
+        if !registered {
+            let fallback = DEFAULT_SEQUENCE_PASTE_SHORTCUT;
+            register_sequence_shortcut(&app, fallback);
+            if let Ok(mut settings) = state.settings.lock() {
+                settings.sequence_shortcut = fallback.to_string();
+                save_settings(&settings);
+            }
+            let _ = app.emit("settings-updated", ());
         }
     }
 

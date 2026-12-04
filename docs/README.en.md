@@ -29,7 +29,7 @@ The screenshots come from the current app build with invented data: sample ticke
 
 ClipMate is a small Windows clipboard manager built with Tauri 2. This is a reworked fork of [WinterChenS/Clipmate-windows](https://github.com/WinterChenS/Clipmate-windows), not the original Chinese version. The interface and docs are maintained in only two languages: Russian and English.
 
-The panel can sit at the bottom of the screen or on the right, with a configurable default monitor. It stores text, links and images, sorts them into folders, searches by content, notes and tags, helps with reply templates and hides phone numbers and e-mail addresses until you reveal them.
+The panel can sit at the bottom of the screen or on the right, with a configurable default monitor. It stores text, links and images, sorts them into folders, searches by content, notes and tags, helps with reply templates and hides e-mail addresses until you reveal them.
 
 ## Features
 
@@ -42,9 +42,11 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **Field-scoped search** — `tag:`, `note:`, `type:` (`text`, `link`, `image`) plus All, Pinned, Clients, Text, Links and Images tabs.
 - **Pinned clips** — kept at the top; keys `1`–`9` paste the matching slot.
 - **Templates** — clips tagged `tpl:` with `{{ticket}}`, `{{name}}`, `{{client}}`, `{{phone}}` and `{{email}}` fields open a fill-in dialog and paste the result.
-- **PII masking** — phone numbers and e-mail addresses are hidden in previews; the eye button reveals the value on a single card.
+- **E-mail masking** — addresses are hidden in previews; the eye button reveals the value on a single card. Phone numbers and passwords are left visible.
 - **Incognito mode** — the “Do not record new copies” switch pauses clipboard capture.
-- **Sequence paste** — `Ctrl + left-click`, the ☑️ button on a card, the 📑 button at the top or the `L` key mark clips that are pasted in history order.
+- **Copy without closing** — the copy button on a card and `Ctrl + right-click` on a card or input field copy the value while the panel stays visible.
+- **Sequence paste** — `Ctrl + left-click`, the ☑️ button on a card, the 📑 button at the top, the `L` key or the global shortcut mark clips that are pasted in history order. Selected cards can also be dragged straight into a target field.
+- **Screenshots folder** — a custom path can be set in preferences; otherwise images are stored in the application data folder.
 - **End-of-shift purge** — a separate action deletes all pinned clips along with their images.
 - **Full-size dialogs** — “Note and tags” and the template fill-in dialog expand the window without an inner scrollbar; copying from the preview shows a “Copied” toast.
 - **Image context menu** — a single “Copy image” action.
@@ -58,6 +60,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 |----------|--------|
 | `Ctrl + Shift + V` | Show or hide the panel (global, customizable) |
 | `Ctrl + Shift + S` | Open settings from inside the app (customizable) |
+| `Ctrl + Shift + B` | Paste the marked sequence (global, customizable) |
 | `Ctrl + ,` | Open settings (fixed) |
 | `1`–`9` | Paste the pinned clip in that slot |
 | `←` `↑` / `→` `↓` | Move the selection (direction follows the layout) |
@@ -68,7 +71,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 | `L` | Paste the marked sequence |
 | `Esc` | Close the panel |
 
-The status bar shows hints for the main actions.
+All three global shortcuts — show/hide the panel, open settings and paste the sequence — can be reassigned in the Shortcuts section of settings. The status bar shows hints for the main actions.
 
 ## Project structure
 

@@ -50,6 +50,8 @@ pub struct AppSettings {
     pub toggle_shortcut: String,   // "Ctrl+Shift+V"
     #[serde(alias = "settings_shortcut")]
     pub settings_shortcut: String, // "Ctrl+Shift+S"
+    #[serde(default = "default_sequence_shortcut", alias = "sequence_shortcut")]
+    pub sequence_shortcut: String, // "Ctrl+Shift+B"
     #[serde(alias = "skip_update_version")]
     pub skip_update_version: Option<String>,
     #[serde(alias = "max_storage_mb")]
@@ -76,6 +78,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_sequence_shortcut() -> String {
+    "Ctrl+Shift+B".to_string()
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -87,6 +93,7 @@ impl Default for AppSettings {
             auto_start: false,
             toggle_shortcut: "Ctrl+Shift+V".into(),
             settings_shortcut: "Ctrl+Shift+S".into(),
+            sequence_shortcut: default_sequence_shortcut(),
             skip_update_version: None,
             max_storage_mb: 200,
             version: None,
@@ -607,6 +614,24 @@ mod tests {
         assert_eq!(restored.tags, item.tags);
         assert_eq!(restored.note, item.note);
         assert_eq!(restored.folder, item.folder);
+    }
+
+    #[test]
+    fn sequence_shortcut_defaults_and_roundtrips() {
+        let mut value = serde_json::to_value(AppSettings::default()).unwrap();
+        value.as_object_mut().unwrap().remove("sequenceShortcut");
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(settings.sequence_shortcut, "Ctrl+Shift+B");
+
+        let mut value = serde_json::to_value(AppSettings::default()).unwrap();
+        value.as_object_mut().unwrap().insert(
+            "sequenceShortcut".to_string(),
+            serde_json::Value::String("Ctrl+Alt+K".to_string()),
+        );
+        let changed: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(changed.sequence_shortcut, "Ctrl+Alt+K");
+        let json = serde_json::to_string(&changed).unwrap();
+        assert!(json.contains("\"sequenceShortcut\":\"Ctrl+Alt+K\""));
     }
 
     #[test]
