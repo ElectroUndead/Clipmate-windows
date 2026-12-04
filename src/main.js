@@ -1824,11 +1824,11 @@ function bindMainEvents() {
   // Confirm dialog
   const confirmOk = document.getElementById('confirm-ok');
   if (confirmOk && confirmDialog) {
-    confirmOk.addEventListener('click', () => { confirmDialog.onConfirm(); });
+    confirmOk.addEventListener('click', () => { confirmDialog?.onConfirm(); });
   }
   const confirmCancel = document.getElementById('confirm-cancel');
   if (confirmCancel && confirmDialog) {
-    confirmCancel.addEventListener('click', () => { confirmDialog.onCancel(); });
+    confirmCancel.addEventListener('click', () => { confirmDialog?.onCancel(); });
   }
   const confirmOverlay = document.getElementById('confirm-overlay');
   if (confirmOverlay && confirmDialog) {
@@ -1923,6 +1923,13 @@ function bindPreviewEvents() {
 }
 
 function bindSettingsEvents() {
+  // The recorder listens on document, so unlike the other listeners below it
+  // survives render(). Drop the previous handler before installing a new one,
+  // otherwise every keystroke during recording stacks another key-eating handler.
+  if (window._cleanupRecorder) {
+    window._cleanupRecorder();
+    window._cleanupRecorder = null;
+  }
   document.getElementById('settings-close')?.addEventListener('click', closeSettings);
   document.getElementById('settings-cancel')?.addEventListener('click', closeSettings);
   document.getElementById('settings-overlay')?.addEventListener('click', (e) => {
@@ -1983,9 +1990,6 @@ function bindSettingsEvents() {
 
     document.addEventListener('keydown', handler, true);
     window._cleanupRecorder = () => document.removeEventListener('keydown', handler, true);
-  } else if (window._cleanupRecorder) {
-    window._cleanupRecorder();
-    window._cleanupRecorder = null;
   }
 }
 
@@ -2010,8 +2014,16 @@ function setupKeyboardNav() {
       return;
     }
     if (confirmDialog) {
-      if (e.key === 'Escape') confirmDialog.onCancel();
-      else if (e.key === 'Enter') confirmDialog.onConfirm();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        confirmDialog.onCancel();
+      } else if (e.key === 'Enter') {
+        // Enter must follow the focused button, and preventDefault stops the
+        // native button click from firing a second, stale onConfirm/onCancel.
+        e.preventDefault();
+        if (document.activeElement?.id === 'confirm-cancel') confirmDialog.onCancel();
+        else confirmDialog.onConfirm();
+      }
       return;
     }
     if (showSettings) {
