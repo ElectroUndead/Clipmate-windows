@@ -70,6 +70,15 @@ const I18N = {
     'tags.remove': 'Удалить тег',
     'tags.filterTitle': 'Фильтр по тегу «{tag}»',
 
+    'folders.filterLabel': 'Папки',
+    'folders.all': 'Все папки',
+    'folders.none': 'Без папки',
+    'folders.move': 'Переместить в папку',
+    'folders.placeholder': 'Название папки',
+    'folders.label': 'Папка',
+    'folders.filterTitle': 'Фильтр по папке «{folder}»',
+    'folders.hint': 'Пусто — без папки; введите имя, чтобы переместить запись',
+
     'toast.copied': 'Скопировано',
     'toast.cleared': 'История очищена',
     'toast.settingsSaved': 'Настройки сохранены',
@@ -92,6 +101,10 @@ const I18N = {
     'settings.layout': 'Расположение',
     'settings.layout.bottom': 'Снизу',
     'settings.layout.right': 'Справа',
+    'settings.monitor': 'Монитор по умолчанию',
+    'settings.monitorPrimary': 'Основной',
+    'settings.monitorOption': 'Монитор {n} · {size}',
+    'settings.monitorCurrent': 'текущий',
     'settings.theme': 'Тема',
     'settings.theme.dark': 'Тёмная',
     'settings.theme.light': 'Светлая',
@@ -120,7 +133,7 @@ const I18N = {
     'settings.about': 'О программе',
     'settings.checking': 'Проверка…',
     'settings.checkUpdate': 'Проверить обновления',
-    'settings.upToDate': 'У вас последняя версия ✅',
+    'settings.upToDate': 'У вас последняя версия',
     'settings.checkFailed': 'Не удалось проверить обновления',
     'settings.newAvailable': 'Доступна версия v{v}',
     'settings.goDownload': 'Скачать',
@@ -218,6 +231,15 @@ const I18N = {
     'tags.remove': 'Remove tag',
     'tags.filterTitle': 'Filter by tag "{tag}"',
 
+    'folders.filterLabel': 'Folders',
+    'folders.all': 'All folders',
+    'folders.none': 'No folder',
+    'folders.move': 'Move to folder',
+    'folders.placeholder': 'Folder name',
+    'folders.label': 'Folder',
+    'folders.filterTitle': 'Filter by folder "{folder}"',
+    'folders.hint': 'Empty — no folder; type a name to move the clip',
+
     'toast.copied': 'Copied',
     'toast.cleared': 'History cleared',
     'toast.settingsSaved': 'Settings saved',
@@ -240,6 +262,10 @@ const I18N = {
     'settings.layout': 'Layout',
     'settings.layout.bottom': 'Bottom',
     'settings.layout.right': 'Right',
+    'settings.monitor': 'Default monitor',
+    'settings.monitorPrimary': 'Primary',
+    'settings.monitorOption': 'Monitor {n} · {size}',
+    'settings.monitorCurrent': 'current',
     'settings.theme': 'Theme',
     'settings.theme.dark': 'Dark',
     'settings.theme.light': 'Light',
@@ -268,7 +294,7 @@ const I18N = {
     'settings.about': 'About',
     'settings.checking': 'Checking…',
     'settings.checkUpdate': 'Check for updates',
-    'settings.upToDate': 'You are up to date ✅',
+    'settings.upToDate': 'You are up to date',
     'settings.checkFailed': 'Could not check for updates',
     'settings.newAvailable': 'Version v{v} is available',
     'settings.goDownload': 'Download',
@@ -315,6 +341,36 @@ function t(key, params) {
     }
   }
   return str;
+}
+
+// ─── Иконки ────────────────────────────────────────────────────
+// Один набор штриховых иконок: currentColor и размер задаются через CSS.
+const ICON_PATHS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  layers: '<rect x="4" y="4" width="11" height="13" rx="2"/><path d="M8 20h10a2 2 0 0 0 2-2V8"/>',
+  broom: '<path d="m13 3 8 8-4 4-8-8z"/><path d="M9 7 4 16l4 4 9-5"/><path d="m6 21 3-3"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2 2-1.9-.3a1.7 1.7 0 0 0-1.9.3l-.1.1v2.9h-2.8v-2.9a1.7 1.7 0 0 0-1.9-.3l-1.9.3-2-2 .1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2v-2.8h2.9a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2-2 1.9.3a1.7 1.7 0 0 0 1.9-.3l.1-.1V2h2.8v2.9a1.7 1.7 0 0 0 1.9.3l1.9-.3 2 2-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1H22v2.8h-2.9a1.7 1.7 0 0 0-1.6 1z"/>',
+  clipboard: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h4"/>',
+  checkSquare: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  square: '<rect x="3" y="3" width="18" height="18" rx="3"/>',
+  note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/>',
+  eye: '<path d="M2 12s3.6-6.5 10-6.5 10 6.5 10 6.5-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M4 4l16 16"/><path d="M9.9 5.7A10 10 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3.2 3.9M6.4 7.6A16 16 0 0 0 2 12s3.6 6.5 10 6.5a10 10 0 0 0 3.4-.6"/><path d="M9.8 9.9a3 3 0 0 0 4.3 4.3"/>',
+  template: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  folder: '<path d="M3 6h6l2 2h10v11H3z"/><path d="M3 6V4h6l2 2"/>',
+  pencil: '<path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10z"/><path d="m14 6 4 4"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m4 17 5-5 4 4 3-3 4 4"/>',
+  gift: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12"/><path d="M12 9S9 4 6.5 5.5 9 9 12 9zM12 9s3-5 5.5-3.5S15 9 12 9z"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+};
+
+function icon(name, className = '') {
+  const body = ICON_PATHS[name] || '';
+  const cls = className ? ` ${className}` : '';
+  return `<svg class="icon${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
 }
 
 function ruForm(n, one, few, many) {
@@ -413,6 +469,7 @@ function ensureImageContextMenu() {
 const DEFAULT_SETTINGS = {
   language: 'ru',
   layout: 'bottom',
+  monitorIndex: null,
   maxItems: 200,
   showStatusBar: true,
   theme: 'dark',
@@ -430,6 +487,7 @@ let settings = { ...DEFAULT_SETTINGS };
 let searchText = '';
 let activeTab = 'all';
 let activeTag = null;
+let activeFolder = null;
 let selectedId = null;
 // Клип под курсором: пробел открывает превью именно его, как в проводнике.
 let hoveredCardId = null;
@@ -443,9 +501,11 @@ let recordingTarget = null; // 'toggle' | 'settings' | null
 let recordingKeys = '';
 let confirmDialog = null; // { message, okText, onConfirm, onCancel }
 let storageInfo = null; // { totalSizeMb, imageCount }
-let editDialog = null; // { id, tags: [], note, tagInput }
+let editDialog = null; // { id, tags: [], note, content, tagInput, folder, focusFolder }
 let previewState = null; // { id, imageSrc, loading, error }
+let monitorList = []; // список мониторов для настроек
 let previewWindowExpanded = false;
+let dialogWindowExpanded = false;
 // Reveal is display-only: the stored clipboard text is untouched.
 let revealedPiiIds = new Set();
 let templateDialog = null; // { id, text, fields: [] }
@@ -466,6 +526,18 @@ function exitPreviewWindow() {
   if (!previewWindowExpanded) return;
   previewWindowExpanded = false;
   invoke('set_preview_window', { enabled: false }).catch((e) => console.error(e));
+}
+
+// Формы (заметка/теги, шаблон) открываются в развёрнутом окне:
+// все поля и кнопки видны сразу, без внутренней прокрутки модалки.
+function syncDialogWindow() {
+  const shouldExpand = Boolean(editDialog || templateDialog) && !previewState && !showSettings;
+  if (shouldExpand === dialogWindowExpanded) return;
+  dialogWindowExpanded = shouldExpand;
+  invoke('set_dialog_window', { enabled: shouldExpand }).catch((e) => {
+    console.error(e);
+    dialogWindowExpanded = !shouldExpand;
+  });
 }
 let settingsLanguageSnapshot = 'ru';
 let settingsSnapshot = null;
@@ -600,6 +672,7 @@ function normalizeItem(item) {
     ...item,
     tags: Array.isArray(item.tags) ? item.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [],
     note: typeof item.note === 'string' && item.note.trim() ? item.note : null,
+    folder: typeof item.folder === 'string' && item.folder.trim() ? item.folder.trim() : null,
   };
 }
 
@@ -611,6 +684,12 @@ function normalizeSettings(raw) {
   const merged = { ...DEFAULT_SETTINGS, ...(raw || {}) };
   if (merged.language !== 'ru' && merged.language !== 'en') merged.language = 'ru';
   if (merged.theme !== 'light') merged.theme = 'dark';
+  if (merged.monitorIndex === null || merged.monitorIndex === undefined || merged.monitorIndex === '') {
+    merged.monitorIndex = null;
+  } else {
+    const index = Number(merged.monitorIndex);
+    merged.monitorIndex = Number.isInteger(index) && index >= 0 ? index : null;
+  }
   return merged;
 }
 
@@ -892,6 +971,23 @@ function groupByClient(items) {
     a[0].localeCompare(b[0], currentLang() === 'en' ? 'en' : 'ru'));
 }
 
+function itemFolder(item) {
+  return typeof item?.folder === 'string' ? item.folder.trim() : '';
+}
+
+function getAllFolders() {
+  const seen = new Set();
+  const folders = [];
+  for (const item of history) {
+    const folder = itemFolder(item);
+    if (folder && !seen.has(folder)) {
+      seen.add(folder);
+      folders.push(folder);
+    }
+  }
+  return folders.sort((a, b) => a.localeCompare(b, currentLang() === 'en' ? 'en' : 'ru'));
+}
+
 function getAllTags() {
   const seen = new Set();
   const tags = [];
@@ -935,6 +1031,9 @@ function getDisplayItems() {
   }
   if (activeTag) {
     items = items.filter(i => itemTags(i).includes(activeTag));
+  }
+  if (activeFolder) {
+    items = items.filter(i => itemFolder(i) === activeFolder);
   }
   switch (activeTab) {
     case 'pinned': return items.filter(i => i.pinned);
@@ -1112,7 +1211,7 @@ function addTagTo(tags, raw) {
   return [...tags, tag];
 }
 
-function openEditDialog(id) {
+function openEditDialog(id, focusFolder = false) {
   const item = history.find(i => i.id === id);
   if (!item) return;
   exitPreviewWindow();
@@ -1123,8 +1222,14 @@ function openEditDialog(id) {
     note: itemNote(item),
     content: item.content.type === 'text' ? item.content.content : '',
     tagInput: '',
+    folder: itemFolder(item),
+    focusFolder,
   };
   render();
+  if (focusFolder) {
+    focusFolderInput();
+    return;
+  }
   requestAnimationFrame(() => {
     const note = document.getElementById('edit-note');
     if (note) note.focus();
@@ -1140,6 +1245,16 @@ function closeEditDialog() {
 function focusTagInput() {
   requestAnimationFrame(() => {
     const el = document.getElementById('edit-tag-input');
+    if (el) {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+  });
+}
+
+function focusFolderInput() {
+  requestAnimationFrame(() => {
+    const el = document.getElementById('edit-folder');
     if (el) {
       el.focus();
       el.setSelectionRange(el.value.length, el.value.length);
@@ -1172,6 +1287,7 @@ async function saveEditDialog() {
       tags,
       note: dialog.note.trim(),
       content: dialog.content.trim(),
+      folder: dialog.folder.trim(),
     }));
     editDialog = null;
     render();
@@ -1280,11 +1396,12 @@ function startRecording(target) {
 // ─── Рендер ────────────────────────────────────────────────────
 
 function render() {
+  syncDialogWindow();
   const app = document.getElementById('app');
   const isRight = settings.layout === 'right';
   const layoutClass = isRight ? 'right-layout' : 'bottom-layout';
-  const items = getDisplayItems();
   const allTags = getAllTags();
+  const allFolders = getAllFolders();
 
   const prevBottomScroll = document.querySelector('.bottom-scroll');
   const prevRightScroll = document.querySelector('.right-scroll');
@@ -1300,6 +1417,8 @@ function render() {
   };
 
   if (activeTag && !allTags.includes(activeTag)) activeTag = null;
+  if (activeFolder && !allFolders.includes(activeFolder)) activeFolder = null;
+  const items = getDisplayItems();
 
   const pinned = history.filter(i => i.pinned).length;
   const textCount = history.filter(i => i.content.type === 'text' && !isUrl(i.content.content)).length;
@@ -1326,6 +1445,7 @@ function render() {
     const newContent = document.querySelector('.settings-content');
     if (newContent) newContent.scrollTop = scrollTop;
     loadStorageInfo();
+    loadMonitorList();
     return;
   }
 
@@ -1334,9 +1454,9 @@ function render() {
 
       <div class="top-bar">
         <div class="search-bar">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon">${icon('search')}</span>
           <input class="search-input" type="text" placeholder="${escapeAttr(t('search.placeholder'))}" value="${escapeAttr(searchText)}" />
-          ${searchText ? `<button class="search-clear" title="${escapeAttr(t('search.clear'))}">✕</button>` : ''}
+          ${searchText ? `<button class="search-clear" title="${escapeAttr(t('search.clear'))}">${icon('close')}</button>` : ''}
         </div>
         <div class="tab-bar">
           ${tabs.map(tab => `
@@ -1346,20 +1466,21 @@ function render() {
           `).join('')}
         </div>
         <div class="top-actions">
-          <button class="top-action-btn" id="btn-paste-sequence" title="${escapeAttr(t('action.pasteSequence'))}">📑</button>
-          <button class="top-action-btn" id="btn-purge-pinned" title="${escapeAttr(t('action.purgePinned'))}">🧹</button>
-          <button class="top-action-btn" id="btn-clear" title="${escapeAttr(t('action.clearHistory'))}">🗑️</button>
-          <button class="top-action-btn" id="btn-settings" title="${escapeAttr(t('action.settings'))}">⚙️</button>
+          <button class="top-action-btn" id="btn-paste-sequence" title="${escapeAttr(t('action.pasteSequence'))}">${icon('layers')}</button>
+          <button class="top-action-btn" id="btn-purge-pinned" title="${escapeAttr(t('action.purgePinned'))}">${icon('broom')}</button>
+          <button class="top-action-btn" id="btn-clear" title="${escapeAttr(t('action.clearHistory'))}">${icon('trash')}</button>
+          <button class="top-action-btn" id="btn-settings" title="${escapeAttr(t('action.settings'))}">${icon('settings')}</button>
         </div>
       </div>
 
       ${allTags.length > 0 ? renderTagFilterBar(allTags) : ''}
+      ${allFolders.length > 0 ? renderFolderFilterBar(allFolders) : ''}
 
       <div class="content-area">
         ${items.length === 0 ? `
           <div class="empty-state">
-            <span class="empty-icon">📋</span>
-            <span>${searchText || activeTag || activeTab !== 'all' ? t('empty.noResults') : t('empty.noHistory')}</span>
+            <span class="empty-icon">${icon('clipboard')}</span>
+            <span>${searchText || activeTag || activeFolder || activeTab !== 'all' ? t('empty.noResults') : t('empty.noHistory')}</span>
           </div>
         ` : activeTab === 'client' ? `
           <div class="${isRight ? 'right-scroll' : 'bottom-scroll'} client-groups"></div>
@@ -1428,6 +1549,7 @@ function cardSignature(item) {
     getContentType(item),
     itemTags(item).join('\u001f'),
     itemNote(item),
+    itemFolder(item),
     revealedPiiIds.has(item.id),
     pinnedSlot(item),
     text.length,
@@ -1459,7 +1581,7 @@ function updateCardChrome(card, item) {
   const sequenceBtn = card.querySelector('.card-action-btn[data-action="multiselect"]');
   if (sequenceBtn) {
     const label = t(inSequence ? 'card.multiSelected' : 'card.multiSelect');
-    sequenceBtn.textContent = inSequence ? '☑️' : '⬜';
+    sequenceBtn.innerHTML = icon(inSequence ? 'checkSquare' : 'square');
     sequenceBtn.title = label;
     sequenceBtn.setAttribute('aria-label', label);
   }
@@ -1577,6 +1699,24 @@ function renderTagFilterBar(allTags) {
   `;
 }
 
+function renderFolderFilterBar(allFolders) {
+  return `
+    <div class="folder-filter-bar">
+      <span class="folder-filter-label">${t('folders.filterLabel')}:</span>
+      <button class="folder-filter-chip ${!activeFolder ? 'active' : ''}" data-folder-filter="">${t('folders.all')}</button>
+      ${allFolders.map(folder => `
+        <button class="folder-filter-chip ${activeFolder === folder ? 'active' : ''}" data-folder-filter="${encodeURIComponent(folder)}">${escapeHtml(folder)}</button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderFolderBadge(item) {
+  const folder = itemFolder(item);
+  if (!folder) return '';
+  return `<span class="folder-badge clickable" data-folder="${encodeURIComponent(folder)}" title="${escapeAttr(t('folders.filterTitle', { folder }))}">${escapeHtml(folder)}</span>`;
+}
+
 function renderItemMeta(item) {
   const tags = itemTags(item);
   const note = itemNote(item);
@@ -1595,7 +1735,7 @@ function renderItemMeta(item) {
       ` : ''}
       ${note ? `
         <div class="card-note" title="${escapeAttr(note)}">
-          <span class="card-note-icon">📝</span><span class="card-note-text">${escapeHtml(note)}</span>
+          <span class="card-note-icon">${icon('note')}</span><span class="card-note-text">${escapeHtml(note)}</span>
         </div>
       ` : ''}
     </div>
@@ -1607,13 +1747,14 @@ function cardActionButtons(item) {
   const revealLabel = escapeAttr(revealedPiiIds.has(item.id) ? t('card.hideData') : t('card.reveal'));
   const canReveal = settings.maskPii && hasPii(getContentText(item));
   return `
-    ${canReveal ? `<button class="card-action-btn" data-action="reveal" title="${revealLabel}" aria-label="${revealLabel}">${revealedPiiIds.has(item.id) ? '🔒' : '🔍'}</button>` : ''}
-    ${templateText(item) ? `<button class="card-action-btn" data-action="template" title="${escapeAttr(t('card.template'))}" aria-label="${escapeAttr(t('card.template'))}">📝</button>` : ''}
-    <button class="card-action-btn" data-action="multiselect" title="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}" aria-label="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}">${multiSelected.has(item.id) ? '☑️' : '⬜'}</button>
-    <button class="card-action-btn" data-action="preview" title="${escapeAttr(t('card.preview'))}">👁</button>
-    <button class="card-action-btn" data-action="edit" title="${escapeAttr(t('card.edit'))}">✏️</button>
-    <button class="card-action-btn ${item.pinned ? 'pin-active' : ''}" data-action="pin" title="${escapeAttr(item.pinned ? t('card.unpin') : t('card.pin'))}">📌</button>
-    <button class="card-action-btn delete-btn" data-action="delete" aria-label="${deleteLabel}" title="${deleteLabel}">✕</button>
+    ${canReveal ? `<button class="card-action-btn" data-action="reveal" title="${revealLabel}" aria-label="${revealLabel}">${icon(revealedPiiIds.has(item.id) ? 'eyeOff' : 'eye')}</button>` : ''}
+    ${templateText(item) ? `<button class="card-action-btn" data-action="template" title="${escapeAttr(t('card.template'))}" aria-label="${escapeAttr(t('card.template'))}">${icon('template')}</button>` : ''}
+    <button class="card-action-btn" data-action="multiselect" title="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}" aria-label="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}">${icon(multiSelected.has(item.id) ? 'checkSquare' : 'square')}</button>
+    <button class="card-action-btn" data-action="preview" title="${escapeAttr(t('card.preview'))}">${icon('eye')}</button>
+    <button class="card-action-btn" data-action="folder" title="${escapeAttr(t('folders.move'))}" aria-label="${escapeAttr(t('folders.move'))}">${icon('folder')}</button>
+    <button class="card-action-btn" data-action="edit" title="${escapeAttr(t('card.edit'))}">${icon('pencil')}</button>
+    <button class="card-action-btn ${item.pinned ? 'pin-active' : ''}" data-action="pin" title="${escapeAttr(item.pinned ? t('card.unpin') : t('card.pin'))}">${icon('pin')}</button>
+    <button class="card-action-btn delete-btn" data-action="delete" aria-label="${deleteLabel}" title="${deleteLabel}">${icon('close')}</button>
   `;
 }
 
@@ -1633,7 +1774,7 @@ function renderBottomCard(item) {
           <img class="card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
                onload="this.style.opacity=1" style="${cachedSrc ? 'opacity:1' : 'opacity:0.25;transition:opacity 0.2s'}" />
-          <div class="card-image-placeholder" style="display:none">🖼</div>
+          <div class="card-image-placeholder" style="display:none">${icon('image')}</div>
         ` : `
           <div class="card-text">${escapeHtml(getContentPreview(item))}</div>
         `}
@@ -1643,6 +1784,7 @@ function renderBottomCard(item) {
         ${slot ? `<span class="slot-badge" title="${escapeAttr(t('status.slots'))}">${slot}</span>` : ''}
         <span class="card-time">${formatTime(item.time)}</span>
         <span class="card-type-badge ${type}">${typeLabel(item)}</span>
+        ${renderFolderBadge(item)}
         <div class="card-actions">${cardActionButtons(item)}</div>
       </div>
     </div>
@@ -1664,7 +1806,7 @@ function renderRightCard(item) {
           <img class="right-card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
                onload="this.style.opacity=1" style="${cachedSrc ? 'opacity:1' : 'opacity:0.25;transition:opacity 0.2s'}" />
-          <div class="right-card-image-placeholder" style="display:none;width:56px;height:56px;min-width:56px;align-items:center;justify-content:center;background:var(--card-bg);border-radius:6px;color:var(--text-tertiary);font-size:16px">🖼</div>
+          <div class="right-card-image-placeholder" style="display:none;width:56px;height:56px;min-width:56px;align-items:center;justify-content:center;background:var(--card-bg);border-radius:6px;color:var(--text-tertiary);font-size:16px">${icon('image')}</div>
         ` : ''}
         <div class="right-card-body">
           <div class="right-card-text">${escapeHtml(getContentPreview(item))}</div>
@@ -1674,6 +1816,7 @@ function renderRightCard(item) {
       <div class="right-card-meta">
         ${slot ? `<span class="slot-badge" title="${escapeAttr(t('status.slots'))}">${slot}</span>` : ''}
         <span class="card-time">${formatTime(item.time)}</span>
+        ${renderFolderBadge(item)}
         <div class="right-card-actions">
           ${cardActionButtons(item)}
         </div>
@@ -1686,13 +1829,13 @@ function renderUpdateBanner() {
   return `
     <div class="update-banner">
       <div class="update-banner-info">
-        <span>🎉</span>
+        <span>${icon('gift')}</span>
         <span>${t('update.newVersion')} <strong>v${updateInfo.latest_version}</strong></span>
       </div>
       <div class="update-banner-actions">
         <a class="update-btn-download" href="${updateInfo.download_url}" target="_blank" id="btn-download-update">${t('update.download')}</a>
         <button class="update-btn-skip" id="btn-skip-update">${t('update.dontRemind')}</button>
-        <button class="update-btn-dismiss" id="btn-dismiss-update" title="${escapeAttr(t('update.dismiss'))}">✕</button>
+        <button class="update-btn-dismiss" id="btn-dismiss-update" title="${escapeAttr(t('update.dismiss'))}">${icon('close')}</button>
       </div>
     </div>
   `;
@@ -1704,7 +1847,7 @@ function renderSettings() {
       <div class="settings-panel">
         <div class="settings-header">
           <span class="settings-title">${t('settings.title')}</span>
-          <button class="settings-close" id="settings-close">✕</button>
+          <button class="settings-close" id="settings-close">${icon('close')}</button>
         </div>
         <div class="settings-content">
         <div class="settings-group">
@@ -1715,6 +1858,10 @@ function renderSettings() {
               <option value="bottom" ${settings.layout === 'bottom' ? 'selected' : ''}>${t('settings.layout.bottom')}</option>
               <option value="right" ${settings.layout === 'right' ? 'selected' : ''}>${t('settings.layout.right')}</option>
             </select>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">${t('settings.monitor')}</span>
+            <select class="settings-select" id="setting-monitor">${monitorOptionsHtml()}</select>
           </div>
           <div class="settings-row">
             <span class="settings-label">${t('settings.theme')}</span>
@@ -1838,13 +1985,14 @@ function renderConfirmDialog() {
 function renderEditDialog() {
   const item = history.find(i => i.id === editDialog.id);
   if (!item) return '';
+  const folderNames = [...new Set([...getAllFolders(), editDialog.folder].filter(Boolean))];
 
   return `
     <div class="modal-overlay edit-overlay" id="edit-overlay">
       <div class="modal-dialog edit-dialog">
         <div class="modal-header">
           <span class="modal-title">${t('edit.title')}</span>
-          <button class="modal-close" id="edit-close">✕</button>
+          <button class="modal-close" id="edit-close">${icon('close')}</button>
         </div>
         <div class="modal-body">
           <div class="edit-summary">
@@ -1864,12 +2012,24 @@ function renderEditDialog() {
           </div>
 
           <div class="edit-field">
+            <label class="edit-label" for="edit-folder">${t('folders.label')}</label>
+            <div class="tag-input-row">
+              <input id="edit-folder" class="edit-input" type="text" maxlength="80" list="edit-folder-list" placeholder="${escapeAttr(t('folders.placeholder'))}" value="${escapeAttr(editDialog.folder)}" />
+              <button class="btn-secondary" id="edit-folder-clear">${t('folders.none')}</button>
+            </div>
+            <datalist id="edit-folder-list">
+              ${folderNames.map(folder => `<option value="${escapeAttr(folder)}"></option>`).join('')}
+            </datalist>
+            <div class="edit-hint">${t('folders.hint')}</div>
+          </div>
+
+          <div class="edit-field">
             <label class="edit-label">${t('edit.tags')}</label>
             <div class="tags-editor" id="tags-editor">
               ${editDialog.tags.length ? editDialog.tags.map((tag, index) => `
                 <span class="tag-pill editable">
                   <span class="tag-pill-text">${escapeHtml(tag)}</span>
-                  <button class="tag-remove" data-tag-index="${index}" title="${escapeAttr(t('tags.remove'))}">✕</button>
+                  <button class="tag-remove" data-tag-index="${index}" title="${escapeAttr(t('tags.remove'))}">${icon('close')}</button>
                 </span>
               `).join('') : `<span class="tags-empty">${t('edit.noTags')}</span>`}
             </div>
@@ -1896,7 +2056,7 @@ function renderTemplateDialog() {
       <div class="modal-dialog">
         <div class="modal-header">
           <span class="modal-title">${t('template.title')}</span>
-          <button class="modal-close" id="template-close">✕</button>
+          <button class="modal-close" id="template-close">${icon('close')}</button>
         </div>
         <div class="modal-body">
           <div class="edit-summary"><span class="edit-summary-text">${escapeHtml(templateDialog.text)}</span></div>
@@ -1931,7 +2091,7 @@ function renderPreviewDialog() {
         <div class="modal-header">
           <span class="modal-title">${t('preview.title')}</span>
           <span class="card-type-badge ${getContentType(item)}">${typeLabel(item)}</span>
-          <button class="modal-close" id="preview-close-header">✕</button>
+          <button class="modal-close" id="preview-close-header">${icon('close')}</button>
         </div>
         <div class="modal-body preview-body">
           ${isImage ? `
@@ -2015,6 +2175,30 @@ async function loadThumbnails(items) {
   }
 }
 
+function monitorOptionsHtml() {
+  const chosen = settings.monitorIndex === null ? 'primary' : String(settings.monitorIndex);
+  const options = [`<option value="primary" ${chosen === 'primary' ? 'selected' : ''}>${t('settings.monitorPrimary')}</option>`];
+  for (const monitor of monitorList) {
+    const label = t('settings.monitorOption', { n: monitor.index + 1, size: `${monitor.width}×${monitor.height}` })
+      + (monitor.primary ? ` (${t('settings.monitorCurrent')})` : '');
+    options.push(`<option value="${monitor.index}" ${chosen === String(monitor.index) ? 'selected' : ''}>${escapeHtml(label)}</option>`);
+  }
+  if (chosen !== 'primary' && !monitorList.some(m => String(m.index) === chosen)) {
+    options.push(`<option value="${chosen}" selected>${t('settings.monitorOption', { n: chosen, size: '—' })}</option>`);
+  }
+  return options.join('');
+}
+
+async function loadMonitorList() {
+  try {
+    monitorList = await invoke('list_monitors');
+    const select = document.getElementById('setting-monitor');
+    if (select) select.innerHTML = monitorOptionsHtml();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 async function loadStorageInfo() {
   try {
     storageInfo = await invoke('get_storage_info');
@@ -2093,6 +2277,14 @@ function setupDelegatedEvents() {
       return;
     }
 
+    const folderBadge = e.target.closest?.('.folder-badge.clickable');
+    if (folderBadge) {
+      e.stopPropagation();
+      activeFolder = decodeURIComponent(folderBadge.dataset.folder);
+      render();
+      return;
+    }
+
     const actionBtn = e.target.closest?.('.card-action-btn');
     if (actionBtn) {
       e.stopPropagation();
@@ -2108,6 +2300,7 @@ function setupDelegatedEvents() {
       else if (action === 'pin') handlePin(id);
       else if (action === 'delete') handleDelete(id);
       else if (action === 'edit') openEditDialog(id);
+      else if (action === 'folder') openEditDialog(id, true);
       else if (action === 'template') openTemplateDialog(id);
       else if (action === 'multiselect') toggleMultiSelect(id);
       else if (action === 'preview') openPreview(id);
@@ -2142,7 +2335,7 @@ function setupDelegatedEvents() {
   });
 
   app.addEventListener('dblclick', (e) => {
-    if (e.target.closest?.('.card-action-btn') || e.target.closest?.('.tag-pill.clickable')) return;
+    if (e.target.closest?.('.card-action-btn') || e.target.closest?.('.tag-pill.clickable') || e.target.closest?.('.folder-badge.clickable')) return;
     const card = e.target.closest?.('.clip-card');
     if (!card) return;
     handlePaste(Number(card.dataset.id));
@@ -2181,6 +2374,15 @@ function bindMainEvents() {
     el.addEventListener('click', () => {
       const raw = el.dataset.tagFilter || '';
       activeTag = raw ? decodeURIComponent(raw) : null;
+      render();
+    });
+  });
+
+  // Folder filters (combined with the active tag filter)
+  document.querySelectorAll('.folder-filter-chip').forEach(el => {
+    el.addEventListener('click', () => {
+      const raw = el.dataset.folderFilter || '';
+      activeFolder = raw ? decodeURIComponent(raw) : null;
       render();
     });
   });
@@ -2247,6 +2449,19 @@ function bindEditEvents() {
     content.addEventListener('input', (e) => { editDialog.content = e.target.value; });
   }
 
+  const folderInput = document.getElementById('edit-folder');
+  if (folderInput) {
+    folderInput.addEventListener('input', (e) => { editDialog.folder = e.target.value; });
+  }
+  document.getElementById('edit-folder-clear')?.addEventListener('click', () => {
+    if (!editDialog) return;
+    editDialog.folder = '';
+    if (folderInput) {
+      folderInput.value = '';
+      folderInput.focus();
+    }
+  });
+
   const tagInput = document.getElementById('edit-tag-input');
   if (tagInput) {
     tagInput.addEventListener('input', (e) => { editDialog.tagInput = e.target.value; });
@@ -2304,6 +2519,7 @@ function bindPreviewEvents() {
     render();
     try {
       await invoke('copy_item', { itemId: id });
+      showToast(t('toast.copied'));
     } catch (e) {
       console.error(e);
       showToast(t('toast.copyFailed'));
@@ -2357,6 +2573,9 @@ function bindSettingsEvents() {
   document.getElementById('settings-save')?.addEventListener('click', handleSaveSettings);
 
   document.getElementById('setting-layout')?.addEventListener('change', (e) => { settings.layout = e.target.value; });
+  document.getElementById('setting-monitor')?.addEventListener('change', (e) => {
+    settings.monitorIndex = e.target.value === 'primary' ? null : parseInt(e.target.value, 10);
+  });
   document.getElementById('setting-theme')?.addEventListener('change', (e) => { settings.theme = e.target.value; });
   document.getElementById('setting-maxitems')?.addEventListener('change', (e) => { settings.maxItems = parseInt(e.target.value); });
   document.getElementById('setting-maxstorage')?.addEventListener('change', (e) => { settings.maxStorageMb = parseInt(e.target.value); });

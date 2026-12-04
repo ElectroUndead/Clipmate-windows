@@ -226,7 +226,7 @@ fn main() {
             // 设置窗口位置
             if let Some(window) = app.get_webview_window("main") {
                 log_msg("Окно получено, задаём позицию...");
-                position_window(&window, &app_handle);
+                commands::position_window(&window, &app_handle);
 
                 // 确保窗口不出现在任务栏（只显示托盘图标）
                 let _ = window.set_skip_taskbar(true);
@@ -301,9 +301,7 @@ fn main() {
                         settings.max_storage_mb
                     } else { 200 };
                     if let Ok(history) = state.history.lock() {
-                        let keep_ids: Vec<i64> = history.iter().map(|i| i.id).collect();
-                        drop(history);
-                        cleanup_old_images(&keep_ids, max_storage_mb);
+                        cleanup_old_images(&history, max_storage_mb);
                         log_msg(&format!("Очистка при запуске завершена, каталог изображений {:.1} МБ", get_images_total_size() as f64 / 1024.0 / 1024.0));
                     }
                 }
@@ -319,9 +317,7 @@ fn main() {
                             settings.max_storage_mb
                         } else { 200 };
                         if let Ok(history) = state.history.lock() {
-                            let keep_ids: Vec<i64> = history.iter().map(|i| i.id).collect();
-                            drop(history);
-                            cleanup_old_images(&keep_ids, max_storage_mb);
+                            cleanup_old_images(&history, max_storage_mb);
                             log_msg(&format!("Плановая очистка завершена, каталог изображений {:.1} МБ", get_images_total_size() as f64 / 1024.0 / 1024.0));
                         }
                     }
@@ -354,6 +350,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::get_history,
             commands::get_settings,
+            commands::list_monitors,
             commands::save_settings_cmd,
             commands::delete_item,
             commands::pin_item,
@@ -368,6 +365,7 @@ fn main() {
             commands::get_image_data_url,
             commands::get_thumbnail_data_url,
             commands::set_preview_window,
+            commands::set_dialog_window,
             commands::get_storage_info,
             commands::toggle_window,
             commands::hide_window,
@@ -460,45 +458,6 @@ fn encode_clipboard_image(data: &[u8], width: usize, height: usize) -> Result<Ve
             .map_err(|e| format!("Ошибка кодирования PNG: {}", e))?;
         Ok(buf)
     }
-}
-
-// ─── 窗口定位 ──────────────────────────────────────────────────
-
-fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
-    let is_right = if let Some(state) = app.try_state::<AppState>() {
-        if let Ok(settings) = state.settings.lock() {
-            settings.layout == "right"
-        } else {
-            false
-        }
-    } else {
-        false
-    };
-
-    let (work_left, work_top, work_right, work_bottom) = models::get_work_area();
-    let work_w = work_right - work_left;
-    let work_h = work_bottom - work_top;
-
-    let (w, h, x, y) = if is_right {
-        let w = 360;
-        let h = work_h;
-        let x = work_right - w;
-        let y = work_top;
-        (w, h, x, y)
-    } else {
-        let w = work_w;
-        let h = 320;
-        let x = work_left;
-        let y = work_bottom - h;
-        (w, h, x, y)
-    };
-
-    log_msg(&format!("Позиция окна: {}x{} в ({},{}), рабочая область: {}x{}..{}x{}, макет: {}",
-        w, h, x, y, work_left, work_top, work_right, work_bottom,
-        if is_right { "right" } else { "bottom" }));
-
-    let _ = window.set_size(tauri::LogicalSize::new(w as f64, h as f64));
-    let _ = window.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
 }
 
 // ─── 全局快捷键 ────────────────────────────────────────────────
@@ -818,6 +777,7 @@ fn start_clipboard_watcher(app: AppHandle) {
                                         pinned: false,
                                         tags: Vec::new(),
                                         note: None,
+                                        folder: None,
                                     };
                                     *next_id += 1;
                                     history.insert(0, item.clone());
@@ -914,6 +874,7 @@ fn start_clipboard_watcher(app: AppHandle) {
                                         pinned: false,
                                         tags: Vec::new(),
                                         note: None,
+                                        folder: None,
                                     };
                                     *next_id += 1;
                                     history.insert(0, item);

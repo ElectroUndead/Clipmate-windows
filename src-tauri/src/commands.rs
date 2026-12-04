@@ -9,6 +9,65 @@ use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 use crate::models::*;
 
+/// Рабочая область монитора, выбранного в настройках (None = основной).
+pub(crate) fn selected_work_area(app: &AppHandle) -> (i32, i32, i32, i32) {
+    let configured = app.try_state::<AppState>().and_then(|state| {
+        state.settings.lock().ok().and_then(|s| s.monitor_index)
+    });
+    let monitors = app.available_monitors().unwrap_or_default();
+    let monitor = configured
+        .and_then(|idx| {
+            if idx >= 0 { monitors.get(idx as usize).cloned() } else { None }
+        })
+        .or_else(|| app.primary_monitor().ok().flatten());
+
+    if let Some(monitor) = monitor {
+        let area = monitor.work_area();
+        let left = area.position.x;
+        let top = area.position.y;
+        return (left, top, left + area.size.width as i32, top + area.size.height as i32);
+    }
+    get_work_area()
+}
+
+/// Размещает окно на выбранном мониторе с учётом текущего макета.
+pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
+    let is_right = if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(settings) = state.settings.lock() {
+            settings.layout == "right"
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
+    let (work_left, work_top, work_right, work_bottom) = selected_work_area(app);
+    let work_w = work_right - work_left;
+    let work_h = work_bottom - work_top;
+
+    let (w, h, x, y) = if is_right {
+        let w = 360;
+        let h = work_h;
+        let x = work_right - w;
+        let y = work_top;
+        (w, h, x, y)
+    } else {
+        let w = work_w;
+        let h = 320;
+        let x = work_left;
+        let y = work_bottom - h;
+        (w, h, x, y)
+    };
+
+    log_msg(&format!("Позиция окна: {}x{} в ({},{}), рабочая область: {}x{}..{}x{}, макет: {}",
+        w, h, x, y, work_left, work_top, work_right, work_bottom,
+        if is_right { "right" } else { "bottom" }));
+
+    let _ = window.set_size(tauri::LogicalSize::new(w as f64, h as f64));
+    let _ = window.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
+}
+
 // ─── 剪贴板监听命令 ────────────────────────────────────────────
 
 #[tauri::command]
@@ -24,6 +83,37 @@ pub fn get_settings(state: State<'_, AppState>) -> AppSettings {
     let compile_version = env!("CARGO_PKG_VERSION").to_string();
     settings.version = Some(compile_version);
     settings
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonitorInfo {
+    pub index: i32,
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
+}
+
+#[tauri::command]
+pub fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    let primary = app.primary_monitor().ok().flatten();
+    let primary_key = primary.as_ref().map(|m| {
+        (m.position().x, m.position().y, m.size().width, m.size().height)
+    });
+
+    Ok(monitors.iter().enumerate().map(|(index, monitor)| {
+        let size = monitor.size();
+        let key = (monitor.position().x, monitor.position().y, size.width, size.height);
+        MonitorInfo {
+            index: index as i32,
+            name: monitor.name().cloned().unwrap_or_default(),
+            width: size.width,
+            height: size.height,
+            primary: primary_key == Some(key),
+        }
+    }).collect())
 }
 
 #[tauri::command]
@@ -59,8 +149,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
                 }
             }
             save_history(&history);
-            let keep_ids: Vec<i64> = history.iter().map(|i| i.id).collect();
-            cleanup_old_images(&keep_ids, max_storage_mb);
+            cleanup_old_images(&history, max_storage_mb);
             log_msg(&format!("Изменение настроек: история обрезана до {} записей", history.len()));
             // 通知前端刷新
             let _ = app.emit("history-updated", ());
@@ -122,7 +211,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
         if window.is_visible().unwrap_or(false) {
             let state_inner = app.state::<AppState>();
             let s = state_inner.settings.lock().unwrap();
-            let (work_left, work_top, work_right, work_bottom) = crate::models::get_work_area();
+            let (work_left, work_top, work_right, work_bottom) = selected_work_area(&app);
             let work_w = work_right - work_left;
             let work_h = work_bottom - work_top;
             let is_right = s.layout == "right";
@@ -193,13 +282,14 @@ pub fn pin_item(item_id: i64, state: State<'_, AppState>) -> Result<Vec<ClipItem
     Ok(history.clone())
 }
 
-/// Обновляет теги и заметку элемента, сохраняя историю на диск.
+/// Обновляет теги, заметку, текст и папку элемента, сохраняя историю на диск.
 #[tauri::command]
 pub fn update_item(
     item_id: i64,
     tags: Option<Vec<String>>,
     note: Option<String>,
     content: Option<String>,
+    folder: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Vec<ClipItem>, String> {
     let mut history = state.history.lock().map_err(|e| e.to_string())?;
@@ -240,6 +330,11 @@ pub fn update_item(
         }
     }
 
+    if let Some(folder) = folder {
+        let trimmed = folder.trim();
+        item.folder = if trimmed.is_empty() { None } else { Some(trimmed.to_string()) };
+    }
+
     save_history(&history);
     Ok(history.clone())
 }
@@ -254,8 +349,7 @@ pub fn clear_history(state: State<'_, AppState>) -> Result<Vec<ClipItem>, String
     // 保留 pinned 的项目
     history.retain(|item| item.pinned);
     // 清理孤儿图片
-    let keep_ids: Vec<i64> = history.iter().map(|i| i.id).collect();
-    cleanup_old_images(&keep_ids, max_storage_mb);
+    cleanup_old_images(&history, max_storage_mb);
     save_history(&history);
     Ok(history.clone())
 }
@@ -269,8 +363,7 @@ pub fn clear_pinned(state: State<'_, AppState>) -> Result<Vec<ClipItem>, String>
     };
     // End-of-shift cleanup: only pinned clips are removed here.
     history.retain(|item| !item.pinned);
-    let keep_ids: Vec<i64> = history.iter().map(|i| i.id).collect();
-    cleanup_old_images(&keep_ids, max_storage_mb);
+    cleanup_old_images(&history, max_storage_mb);
     save_history(&history);
     Ok(history.clone())
 }
@@ -474,30 +567,33 @@ pub fn get_image_url(item_id: i64) -> String {
     }
 }
 
-// Геометрия окна до открытия предпросмотра: (x, y, ширина, высота) в физических пикселях.
+// Геометрия окна до разворота: (x, y, ширина, высота) в физических пикселях.
 pub(crate) static PREVIEW_WINDOW_GEOMETRY: Mutex<Option<(i32, i32, u32, u32)>> = Mutex::new(None);
+pub(crate) static DIALOG_WINDOW_GEOMETRY: Mutex<Option<(i32, i32, u32, u32)>> = Mutex::new(None);
 
-/// Разворачивает окно на время предпросмотра и возвращает прежний размер и позицию после него.
-#[tauri::command]
-pub fn set_preview_window(app: AppHandle, enabled: bool) -> Result<(), String> {
+type WindowGeometry = Option<(i32, i32, u32, u32)>;
+
+/// Разворачивает окно на время модалки и возвращает прежний размер и позицию.
+fn expand_window(
+    app: &AppHandle,
+    enabled: bool,
+    geometry: &Mutex<WindowGeometry>,
+    label: &str,
+) -> Result<(), String> {
     let window = app
         .get_webview_window("main")
         .ok_or_else(|| "Окно не найдено".to_string())?;
 
     if enabled {
-        let already_open = PREVIEW_WINDOW_GEOMETRY
-            .lock()
-            .map(|g| g.is_some())
-            .unwrap_or(false);
+        let already_open = geometry.lock().map(|g| g.is_some()).unwrap_or(false);
 
         if !already_open {
             let size = window.inner_size().map_err(|e| e.to_string())?;
             let pos = window.outer_position().map_err(|e| e.to_string())?;
-            *PREVIEW_WINDOW_GEOMETRY.lock().unwrap() =
-                Some((pos.x, pos.y, size.width, size.height));
+            *geometry.lock().unwrap() = Some((pos.x, pos.y, size.width, size.height));
         }
 
-        let (left, top, right, bottom) = get_work_area();
+        let (left, top, right, bottom) = selected_work_area(app);
         let work_w = (right - left).max(1) as f64;
         let work_h = (bottom - top).max(1) as f64;
         let w = (work_w * 0.94).round() as u32;
@@ -516,15 +612,11 @@ pub fn set_preview_window(app: AppHandle, enabled: bool) -> Result<(), String> {
         // по обработчику потери фокуса.
         let _ = window.set_focus();
         crate::models::log_msg(&format!(
-            "Предпросмотр: окно {}x{} в ({}, {}), сохранено {:?}",
-            w,
-            h,
-            x,
-            y,
-            PREVIEW_WINDOW_GEOMETRY.lock().unwrap()
+            "{}: окно {}x{} в ({}, {}), сохранено {:?}",
+            label, w, h, x, y, geometry.lock().unwrap()
         ));
     } else {
-        let saved = PREVIEW_WINDOW_GEOMETRY.lock().unwrap().take();
+        let saved = geometry.lock().unwrap().take();
         if let Some((x, y, w, h)) = saved {
             window
                 .set_size(tauri::PhysicalSize::new(w, h))
@@ -534,10 +626,20 @@ pub fn set_preview_window(app: AppHandle, enabled: bool) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
         }
         let _ = window.set_resizable(false);
-        crate::models::log_msg("Предпросмотр закрыт, окно возвращено в полосу");
+        crate::models::log_msg(&format!("{} закрыт, окно возвращено в полосу", label));
     }
 
     Ok(())
+}
+
+#[tauri::command]
+pub fn set_preview_window(app: AppHandle, enabled: bool) -> Result<(), String> {
+    expand_window(&app, enabled, &PREVIEW_WINDOW_GEOMETRY, "Предпросмотр")
+}
+
+#[tauri::command]
+pub fn set_dialog_window(app: AppHandle, enabled: bool) -> Result<(), String> {
+    expand_window(&app, enabled, &DIALOG_WINDOW_GEOMETRY, "Диалог")
 }
 
 #[tauri::command]
@@ -546,6 +648,7 @@ pub fn toggle_window(app: AppHandle, state: State<'_, AppState>) {
         if window.is_visible().unwrap_or(false) {
             let _ = window.hide();
         } else {
+            position_window(&window, &app);
             let _ = window.show();
             let _ = window.set_skip_taskbar(true);
             let _ = window.set_focus();
@@ -565,6 +668,7 @@ pub fn hide_window(app: AppHandle) {
 #[tauri::command]
 pub fn show_window(app: AppHandle, state: State<'_, AppState>) {
     if let Some(window) = app.get_webview_window("main") {
+        position_window(&window, &app);
         let _ = window.show();
         let _ = window.set_skip_taskbar(true);
         let _ = window.set_focus();

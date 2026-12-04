@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -27,12 +27,18 @@ pub struct ClipItem {
     /// Заметка пользователя (обратная совместимость: в старых записях поля нет)
     #[serde(default)]
     pub note: Option<String>,
+    /// Папка (обратная совместимость: в старых записях поля нет)
+    #[serde(default)]
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     pub layout: String,            // "bottom" | "right"
+    /// Монитор по умолчанию: индекс в available_monitors; None = основной.
+    #[serde(default, alias = "monitor_index")]
+    pub monitor_index: Option<i32>,
     #[serde(alias = "max_items")]
     pub max_items: usize,          // 200
     #[serde(alias = "show_status_bar")]
@@ -71,6 +77,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             layout: "bottom".into(),
+            monitor_index: None,
             max_items: 200,
             show_status_bar: true,
             theme: "dark".into(),
@@ -308,16 +315,30 @@ pub fn compute_image_hash(data: &[u8]) -> String {
 
 // ─── 清理过期图片 ──────────────────────────────────────────────
 
-/// 全面清理：孤儿图片 + 7天过期 + 存储容量限制
-pub fn cleanup_old_images(keep_ids: &[i64], max_storage_mb: u64) {
-    let dir = images_dir();
+/// Имена файлов, которые нельзя удалять: и по id, и по фактическому пути.
+fn image_keep_names(items: &[ClipItem]) -> std::collections::HashSet<String> {
+    let mut keep_names = std::collections::HashSet::new();
+    for item in items {
+        let base = item.id.to_string();
+        keep_names.insert(format!("{}.png", base));
+        keep_names.insert(format!("thumb_{}.png", base));
+        if let ClipContent::Image { path, .. } = &item.content {
+            if let Some(name) = Path::new(path).file_name() {
+                let name = name.to_string_lossy().to_string();
+                if name.ends_with(".png") && !name.starts_with("thumb_") {
+                    keep_names.insert(name.clone());
+                    keep_names.insert(format!("thumb_{}", name));
+                }
+            }
+        }
+    }
+    keep_names
+}
 
-    // 1. 清理孤儿图片（不在 keep_ids 中的）和对应缩略图
-    let keep_names: std::collections::HashSet<String> =
-        keep_ids.iter().flat_map(|id| {
-            let base = id.to_string();
-            [format!("{}.png", base), format!("thumb_{}.png", base)]
-        }).collect();
+/// 全面清理：孤儿图片 + 7天过期 + 存储容量限制
+pub fn cleanup_old_images(items: &[ClipItem], max_storage_mb: u64) {
+    let dir = images_dir();
+    let keep_names = image_keep_names(items);
 
     if let Ok(entries) = fs::read_dir(&dir) {
         let mut removed = 0;
@@ -363,19 +384,17 @@ pub fn cleanup_old_images(keep_ids: &[i64], max_storage_mb: u64) {
     }
 
     // 3. 总大小超限时，从最旧的开始删除
-    cleanup_oversized_images(max_storage_mb, keep_ids);
+    cleanup_oversized_images(max_storage_mb, &keep_names);
 }
 
-/// 检查图片总大小，超限时从最旧的开始删除；pinned items are never removed.
-fn cleanup_oversized_images(max_storage_mb: u64, keep_ids: &[i64]) {
+/// Проверяет общий размер картинок и удаляет самые старые при превышении лимита.
+fn cleanup_oversized_images(
+    max_storage_mb: u64,
+    keep_names: &std::collections::HashSet<String>,
+) {
     if max_storage_mb == 0 {
         return; // 0 = 无限制
     }
-
-    let keep_names: std::collections::HashSet<String> = keep_ids.iter().flat_map(|id| {
-        let base = id.to_string();
-        [format!("{}.png", base), format!("thumb_{}.png", base)]
-    }).collect();
 
     let dir = images_dir();
 
@@ -500,6 +519,7 @@ mod tests {
         assert_eq!(items.len(), 1);
         assert!(items[0].tags.is_empty());
         assert!(items[0].note.is_none());
+        assert!(items[0].folder.is_none());
     }
 
     #[test]
@@ -530,11 +550,52 @@ mod tests {
             pinned: true,
             tags: vec!["работа".into(), "идеи".into()],
             note: Some("Заметка".into()),
+            folder: Some("Работа".into()),
         };
 
         let json = serde_json::to_string(&item).unwrap();
         let restored: ClipItem = serde_json::from_str(&json).unwrap();
         assert_eq!(restored.tags, item.tags);
         assert_eq!(restored.note, item.note);
+        assert_eq!(restored.folder, item.folder);
+    }
+
+    #[test]
+    fn keep_names_use_actual_image_path() {
+        let item = ClipItem {
+            id: 904,
+            content: ClipContent::Image {
+                path: "file:///C:/data/images/9001.png".into(),
+                preview: "image".into(),
+            },
+            time: "2024-01-01T00:00:00+00:00".into(),
+            pinned: false,
+            tags: Vec::new(),
+            note: None,
+            folder: None,
+        };
+        let names = image_keep_names(&[item]);
+        assert!(names.contains("9001.png"));
+        assert!(names.contains("thumb_9001.png"));
+        assert!(names.contains("904.png"));
+        assert!(names.contains("thumb_904.png"));
+    }
+
+    #[test]
+    fn old_settings_without_monitor_default_to_primary() {
+        let json = r#"{
+            "layout": "bottom",
+            "maxItems": 200,
+            "showStatusBar": true,
+            "theme": "dark",
+            "autoStart": false,
+            "toggleShortcut": "Ctrl+Shift+V",
+            "settingsShortcut": "Ctrl+Shift+S",
+            "skipUpdateVersion": null,
+            "maxStorageMb": 200,
+            "version": "1.2.2"
+        }"#;
+        let settings: AppSettings = serde_json::from_str(json).unwrap();
+        assert!(settings.monitor_index.is_none());
     }
 }
