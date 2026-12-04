@@ -740,6 +740,11 @@ function syncOpenDialogs() {
     previewState = null;
     exitPreviewWindow();
   }
+  const before = multiSelected.size;
+  for (const id of [...multiSelected]) {
+    if (!history.some(item => item.id === id)) multiSelected.delete(id);
+  }
+  if (multiSelected.size !== before) syncKeepOpen();
 }
 
 async function init() {
@@ -936,9 +941,17 @@ function templateFields(text) {
   return fields;
 }
 
+function syncKeepOpen() {
+  // Keep ClipMate visible while the operator clicks into the target field;
+  // otherwise auto-hide on focus loss makes the sequence paste unreachable.
+  const enabled = multiSelected.size > 0;
+  invoke('set_keep_open', { enabled }).catch(e => console.error(e));
+}
+
 function toggleMultiSelect(id) {
   if (multiSelected.has(id)) multiSelected.delete(id);
   else multiSelected.add(id);
+  syncKeepOpen();
   render();
 }
 
@@ -953,6 +966,7 @@ async function pasteSelectedSequence() {
     .join('\n');
   await handlePasteText(text);
   multiSelected.clear();
+  syncKeepOpen();
   render();
 }
 
@@ -1108,6 +1122,8 @@ async function handleDelete(itemId) {
     pruneImageCaches(history.map(item => item.id));
     syncOpenDialogs();
     if (selectedId === itemId) selectedId = null;
+    multiSelected.delete(itemId);
+    syncKeepOpen();
     render();
   } catch (e) { console.error(e); }
 }
@@ -1124,6 +1140,8 @@ async function handleClear() {
         editDialog = null;
         previewState = null;
         selectedId = null;
+        multiSelected.clear();
+        syncKeepOpen();
         render();
         showToast(t('toast.cleared'));
       } catch (e) { console.error(e); }
@@ -1147,6 +1165,8 @@ async function handlePurgePinned() {
         templateDialog = null;
         selectedId = null;
         revealedPiiIds.clear();
+        multiSelected.clear();
+        syncKeepOpen();
         render();
         showToast(t('toast.cleared'));
       } catch (e) { console.error(e); }

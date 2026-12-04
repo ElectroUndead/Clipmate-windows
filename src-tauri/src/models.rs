@@ -104,6 +104,8 @@ pub struct AppState {
     pub next_id: Mutex<i64>,
     pub last_shown: Mutex<std::time::Instant>,
     pub autostart_menu_text: Mutex<String>, // 托盘"开机启动"菜单文字（跨模块共享）
+    /// Keep the window visible on focus loss while a paste sequence is selected.
+    pub keep_open: Mutex<bool>,
 }
 
 // ─── 数据目录 ──────────────────────────────────────────────────

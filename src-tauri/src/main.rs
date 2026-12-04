@@ -83,6 +83,7 @@ fn main() {
         next_id: Mutex::new(next_id),
         last_shown: Mutex::new(std::time::Instant::now() - Duration::from_secs(10)),
         autostart_menu_text: Mutex::new(auto_start_label.to_string()),
+        keep_open: Mutex::new(false),
     };
 
     log_msg("Сборка приложения Tauri...");
@@ -261,6 +262,15 @@ fn main() {
                                         }
                                     }
                                     if !w.is_focused().unwrap_or(false) {
+                                        // With clips selected for a sequence the operator
+                                        // switches to the target field on purpose. Keep the
+                                        // window there so the paste button stays reachable.
+                                        let keep_open = app_h.try_state::<AppState>()
+                                            .and_then(|s| s.keep_open.lock().ok().map(|v| *v))
+                                            .unwrap_or(false);
+                                        if keep_open {
+                                            return;
+                                        }
                                         // Пока открыт предпросмотр, окно специально
                                         // разворачивается и переезжает — фокус в этот
                                         // момент теряется, и прятать окно нельзя.
@@ -369,6 +379,7 @@ fn main() {
             commands::get_storage_info,
             commands::toggle_window,
             commands::hide_window,
+            commands::set_keep_open,
             commands::show_window,
             commands::check_for_update,
             commands::skip_update_version,

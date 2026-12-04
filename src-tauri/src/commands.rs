@@ -664,6 +664,14 @@ pub fn hide_window(app: AppHandle) {
     }
 }
 
+/// Suppress auto-hide on focus loss while clips are marked for a paste sequence.
+#[tauri::command]
+pub fn set_keep_open(enabled: bool, state: State<'_, AppState>) {
+    if let Ok(mut keep_open) = state.keep_open.lock() {
+        *keep_open = enabled;
+    }
+}
+
 #[tauri::command]
 pub fn show_window(app: AppHandle, state: State<'_, AppState>) {
     if let Some(window) = app.get_webview_window("main") {
