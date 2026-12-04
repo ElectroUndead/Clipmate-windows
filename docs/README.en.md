@@ -45,7 +45,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **E-mail masking** — addresses are hidden in previews; the eye button reveals the value on a single card. Phone numbers and passwords are left visible.
 - **Incognito mode** — the “Do not record new copies” switch pauses clipboard capture.
 - **Copy without closing** — the copy button on a card and `Ctrl + right-click` on a card or input field copy the value while the panel stays visible.
-- **Sequence paste** — `Ctrl + left-click`, the ☑️ button, holding the left mouse button and moving across cards, the 📑 button at the top, the `L` key or the global shortcut mark clips that are pasted in history order. Repeat `Ctrl + click` or click ☑️ again to deselect. Selected cards can also be dragged straight into a target field.
+- **Sequence paste** — `Ctrl + left-click`, the ☑️ button on a card, or the “Select all” button at the top mark clips; paste them with the 📑 button, the `L` key or the global shortcut in history order. Repeat `Ctrl + click`, click ☑️ again or click “Select all” again to clear the selection. Selected cards can also be dragged straight into a target field.
 - **Screenshots folder** — a custom path can be set in preferences; otherwise images are stored in the application data folder.
 - **End-of-shift purge** — a separate action deletes all pinned clips along with their images.
 - **Full-size dialogs** — “Note and tags” and the template fill-in dialog expand the window without an inner scrollbar; copying from the preview shows a “Copied” toast.
@@ -67,7 +67,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 | `Enter` or double-click | Paste the selected clip (key customizable) |
 | `Space` | Open the clip preview (key customizable) |
 | `E` | Open the “Note and tags” dialog (key customizable) |
-| `Ctrl + left-click` / ☑️ / hold left mouse and move across cards | Add a clip to the sequence; repeat the action to deselect |
+| `Ctrl + left-click` / ☑️ / “Select all” button | Add a clip to the sequence; repeat the action to deselect |
 | `Drag a card into an input field` | Paste that clip or the whole sequence |
 | `L` | Paste the marked sequence (key customizable) |
 | `Esc` | Close the panel (key customizable; Esc always works in dialogs) |

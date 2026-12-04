@@ -49,6 +49,8 @@ const I18N = {
     'card.multiSelect': 'Выделить для пакета',
     'card.multiSelected': 'Снять выделение',
     'action.pasteSequence': 'Вставить выделенные',
+    'action.selectAll': 'Выделить все записи',
+    'action.clearSelection': 'Снять выделение',
     'status.sequence': 'пакет',
     'status.ctrlClick': 'пакет',
     'toast.noSelection': 'Сначала выделите записи',
@@ -228,6 +230,8 @@ const I18N = {
     'card.multiSelect': 'Add to sequence',
     'card.multiSelected': 'Remove from sequence',
     'action.pasteSequence': 'Paste selected clips',
+    'action.selectAll': 'Select all clips',
+    'action.clearSelection': 'Clear selection',
     'status.sequence': 'sequence',
     'status.ctrlClick': 'sequence',
     'toast.noSelection': 'Select clips first',
@@ -579,9 +583,6 @@ let dialogWindowExpanded = false;
 let revealedPiiIds = new Set();
 let templateDialog = null; // { id, text, fields: [] }
 let multiSelected = new Set();
-let dragSourceId = null;
-let dragSelectionSnapshot = null;
-let dragInternalDrop = false;
 
 // Пока открыт предпросмотр, окно разворачивается почти на весь экран:
 // иначе в нижней панели высотой 280 px ничего не разглядеть.
@@ -1070,13 +1071,15 @@ function toggleMultiSelect(id) {
   render();
 }
 
-function addToMultiSelect(id) {
-  // Used while dragging across cards: a full render() would destroy the drag.
-  if (multiSelected.has(id)) return;
-  multiSelected.add(id);
-  const card = document.querySelector(`.clip-card[data-id="${id}"]`);
-  const item = history.find(i => i.id === id);
-  if (card && item) updateCardChrome(card, item);
+function toggleSelectAll() {
+  // Work on the currently visible clips so tabs and filters are respected.
+  const visible = getDisplayItems();
+  if (visible.length === 0) return;
+  const allSelected = visible.every(item => multiSelected.has(item.id));
+  if (allSelected) multiSelected.clear();
+  else visible.forEach(item => multiSelected.add(item.id));
+  syncKeepOpen();
+  render();
 }
 
 function getSequenceText(ids) {
@@ -1664,6 +1667,7 @@ function render() {
           `).join('')}
         </div>
         <div class="top-actions">
+          <button class="top-action-btn" id="btn-select-all" title="${escapeAttr(t(items.length > 0 && items.every(i => multiSelected.has(i.id)) ? 'action.clearSelection' : 'action.selectAll'))}">${icon('checkSquare')}</button>
           <button class="top-action-btn" id="btn-paste-sequence" title="${escapeAttr(t('action.pasteSequence'))}">${icon('layers')}</button>
           <button class="top-action-btn" id="btn-purge-pinned" title="${escapeAttr(t('action.purgePinned'))}">${icon('broom')}</button>
           <button class="top-action-btn" id="btn-clear" title="${escapeAttr(t('action.clearHistory'))}">${icon('trash')}</button>
@@ -2523,8 +2527,6 @@ function setupDelegatedEvents() {
 
   // Dragging a card out puts its text (or the whole selected sequence) into
   // the OS drag payload so it can be dropped straight into a text field.
-  // Dragging across other cards inside the panel instead adds them to the
-  // sequence; a drop outside the app leaves the previous selection untouched.
   app.addEventListener('dragstart', (e) => {
     const source = e.target.closest?.('.clip-card');
     if (!source || e.target.closest?.('.card-action-btn')) {
@@ -2537,9 +2539,6 @@ function setupDelegatedEvents() {
     if (!text) { e.preventDefault(); return; }
     const dt = e.dataTransfer;
     if (!dt) return;
-    dragSourceId = id;
-    dragSelectionSnapshot = new Set(multiSelected);
-    dragInternalDrop = false;
     dt.setData('text/plain', text);
     dt.setData('text/unicode', text);
     dt.effectAllowed = 'copy';
@@ -2547,38 +2546,8 @@ function setupDelegatedEvents() {
     invoke('set_keep_open', { enabled: true }).catch((err) => console.error(err));
   });
 
-  const onDragOverCard = (e) => {
-    if (dragSourceId === null) return;
-    e.preventDefault();
-    const card = e.target.closest?.('.clip-card');
-    if (!card) return;
-    const id = Number(card.dataset.id);
-    if (Number.isNaN(id) || id === dragSourceId) return;
-    addToMultiSelect(dragSourceId);
-    addToMultiSelect(id);
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-  };
-
-  app.addEventListener('dragenter', onDragOverCard);
-  app.addEventListener('dragover', onDragOverCard);
-
-  app.addEventListener('drop', (e) => {
-    if (dragSourceId === null) return;
-    e.preventDefault();
-    dragInternalDrop = true;
-    addToMultiSelect(dragSourceId);
-  });
-
   app.addEventListener('dragend', (e) => {
     e.target.closest?.('.clip-card')?.classList.remove('drag-source');
-    if (dragInternalDrop) {
-      render();
-    } else if (dragSelectionSnapshot) {
-      multiSelected = new Set(dragSelectionSnapshot);
-    }
-    dragSourceId = null;
-    dragSelectionSnapshot = null;
-    dragInternalDrop = false;
     syncKeepOpen();
   });
 
@@ -2688,6 +2657,7 @@ function bindMainEvents() {
   const btnClear = document.getElementById('btn-clear');
   if (btnClear) btnClear.addEventListener('click', handleClear);
   document.getElementById('btn-purge-pinned')?.addEventListener('click', handlePurgePinned);
+  document.getElementById('btn-select-all')?.addEventListener('click', toggleSelectAll);
   document.getElementById('btn-paste-sequence')?.addEventListener('click', pasteSelectedSequence);
 
   const btnSettings = document.getElementById('btn-settings');
