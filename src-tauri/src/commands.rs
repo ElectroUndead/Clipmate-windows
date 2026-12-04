@@ -740,6 +740,9 @@ pub fn set_autostart(enable: bool, app: AppHandle, state: State<'_, AppState>) -
 
 // ─── 版本检查 ──────────────────────────────────────────────────
 
+const UPDATE_TAGS_URL: &str = "https://api.github.com/repos/ElectroUndead/Clipmate-windows/tags?per_page=10";
+const UPDATE_RELEASE_URL: &str = "https://github.com/ElectroUndead/Clipmate-windows/releases/tag/";
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct UpdateCheckResult {
     pub available: bool,
@@ -771,7 +774,7 @@ pub async fn check_for_update() -> UpdateCheckResult {
     };
 
     let resp = client
-        .get("https://api.github.com/repos/WinterChenS/Clipmate-windows/tags?per_page=10")
+        .get(UPDATE_TAGS_URL)
         .header("User-Agent", "ClipMate-UpdateCheck")
         .send()
         .await;
@@ -795,7 +798,7 @@ pub async fn check_for_update() -> UpdateCheckResult {
                                 current_version: current,
                                 latest_version: Some(latest_version.clone()),
                                 download_url: if has_update {
-                                    Some(format!("https://github.com/WinterChenS/Clipmate-windows/releases/tag/{}", tag))
+                                    Some(format!("{}{}", UPDATE_RELEASE_URL, tag))
                                 } else {
                                     None
                                 },
@@ -933,5 +936,18 @@ fn simulate_paste() {
         unsafe {
             SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
         }
+    }
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+
+    #[test]
+    fn update_urls_point_to_our_fork() {
+        assert!(UPDATE_TAGS_URL.contains("ElectroUndead/Clipmate-windows"));
+        assert!(!UPDATE_TAGS_URL.contains("WinterChenS"));
+        assert!(UPDATE_RELEASE_URL.contains("ElectroUndead/Clipmate-windows"));
+        assert!(!UPDATE_RELEASE_URL.contains("WinterChenS"));
     }
 }
