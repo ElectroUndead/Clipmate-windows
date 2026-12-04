@@ -209,12 +209,11 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
     // 布局变化时重新定位窗口
     if let Some(window) = app.get_webview_window("main") {
         if window.is_visible().unwrap_or(false) {
-            let state_inner = app.state::<AppState>();
-            let s = state_inner.settings.lock().unwrap();
             let (work_left, work_top, work_right, work_bottom) = selected_work_area(&app);
+            let state_inner = app.state::<AppState>();
+            let is_right = state_inner.settings.lock().unwrap().layout == "right";
             let work_w = work_right - work_left;
             let work_h = work_bottom - work_top;
-            let is_right = s.layout == "right";
             let (w, h, x, y) = if is_right {
                 (360, work_h, work_right - 360, work_top)
             } else {
