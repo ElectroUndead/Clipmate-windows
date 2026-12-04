@@ -41,8 +41,8 @@ const I18N = {
     'card.delete': 'Удалить',
     'card.edit': 'Заметка и теги',
     'card.preview': 'Предпросмотр',
-    'card.reveal': 'Показать телефон и e-mail',
-    'card.hideData': 'Скрыть телефон и e-mail',
+    'card.reveal': 'Показать e-mail',
+    'card.hideData': 'Скрыть e-mail',
     'card.template': 'Заполнить шаблон',
     'card.copy': 'Копировать',
     'context.copyImage': 'Копировать картинку',
@@ -113,7 +113,7 @@ const I18N = {
     'settings.group.general': 'Общие',
     'settings.autostart': 'Запуск при входе в Windows',
     'settings.showStatusBar': 'Показывать строку состояния',
-    'settings.maskPii': 'Маскировать телефоны и e-mail',
+    'settings.maskPii': 'Маскировать e-mail',
     'settings.incognito': 'Не записывать новые копирования',
     'settings.maxItems': 'Максимум записей',
     'settings.group.storage': 'Хранилище',
@@ -206,8 +206,8 @@ const I18N = {
     'card.delete': 'Delete',
     'card.edit': 'Note and tags',
     'card.preview': 'Preview',
-    'card.reveal': 'Reveal phone and e-mail',
-    'card.hideData': 'Hide phone and e-mail',
+    'card.reveal': 'Reveal e-mail',
+    'card.hideData': 'Hide e-mail',
     'card.template': 'Fill template',
     'card.copy': 'Copy',
     'context.copyImage': 'Copy image',
@@ -278,7 +278,7 @@ const I18N = {
     'settings.group.general': 'General',
     'settings.autostart': 'Start with Windows',
     'settings.showStatusBar': 'Show status bar',
-    'settings.maskPii': 'Mask phones and e-mails',
+    'settings.maskPii': 'Mask e-mails',
     'settings.incognito': 'Do not record new copies',
     'settings.maxItems': 'Maximum items',
     'settings.group.storage': 'Storage',
@@ -907,8 +907,8 @@ function getContentText(item) {
 }
 
 function maskPii(text) {
-  // Credential values stay readable; only phones and e-mails are masked.
-  // Protect them first so a numeric password is not mistaken for a phone.
+  // Numbers and passwords stay readable. Only e-mails are hidden, and even
+  // an e-mail-shaped credential value is protected from masking.
   const protectedRanges = [];
   const credential = /((?:\b(?:password|passwd|pwd|pass|secret|token|api[_-]?key)\b|пароль)\s*[:=]\s*)(\S+)/gi;
   let match;
@@ -918,11 +918,8 @@ function maskPii(text) {
   const isProtected = (offset, length) =>
     protectedRanges.some(([start, end]) => offset >= start && offset + length <= end);
 
-  return text
-    .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, (value, offset) =>
-      isProtected(offset, value.length) ? value : '***@***')
-    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, (value, offset) =>
-      isProtected(offset, value.length) ? value : '•••');
+  return text.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, (value, offset) =>
+    isProtected(offset, value.length) ? value : '***@***');
 }
 
 function hasPii(text) {
@@ -932,8 +929,8 @@ function hasPii(text) {
 function getContentPreview(item) {
   const text = getContentText(item);
   const preview = text.length > 80 ? text.slice(0, 80) + '...' : text;
-  // Support operators often paste phones and e-mails; keep them out of the
-  // visible preview until the operator explicitly reveals that card.
+  // Support operators often paste e-mails; keep them out of the visible
+  // preview until the operator explicitly reveals that card.
   return settings.maskPii && !revealedPiiIds.has(item.id) ? maskPii(preview) : preview;
 }
 
