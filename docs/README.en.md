@@ -29,7 +29,7 @@ The screenshots come from the current app build with invented data: sample ticke
 
 ClipMate is a small Windows clipboard manager built with Tauri 2. This is a reworked fork of [WinterChenS/Clipmate-windows](https://github.com/WinterChenS/Clipmate-windows), not the original Chinese version. The interface and docs are maintained in only two languages: Russian and English.
 
-The panel can sit at the bottom of the screen or on the right, with a configurable default monitor. It stores text, links and images, sorts them into folders, searches by content, notes and tags, helps with reply templates and hides e-mail addresses until you reveal them.
+The panel can sit at the bottom of the screen or on the right, with a configurable default monitor. It stores text, links and images, sorts them into folders, searches by content, notes and tags, and helps with reply templates.
 
 ## Features
 
@@ -42,7 +42,6 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **Field-scoped search** — `tag:`, `note:`, `type:` (`text`, `link`, `image`) plus compact SVG type filters: All, Pinned, Clients, Text, Links and Images.
 - **Pinned clips** — kept at the top; keys `1`–`9` paste the matching slot.
 - **Templates** — clips tagged `tpl:` with `{{ticket}}`, `{{name}}`, `{{client}}`, `{{phone}}` and `{{email}}` fields open a fill-in dialog and paste the result.
-- **E-mail masking** — addresses are hidden in previews; the eye button reveals the value on a single card. Phone numbers and passwords are left visible.
 - **Incognito mode** — the “Do not record new copies” switch pauses clipboard capture.
 - **Copy without closing** — the copy button on a card and `Ctrl + right-click` on a card or input field copy the value while the panel stays visible.
 - **The window does not hide itself** — by default the panel stays above other windows when it loses focus and closes only on purpose: the X button in the header, `Esc`, from the tray or with the global shortcut. Disable it with the “Keep open when focus is lost” switch in settings.

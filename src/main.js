@@ -43,8 +43,6 @@ const I18N = {
     'card.delete': 'Удалить',
     'card.edit': 'Заметка и теги',
     'card.preview': 'Предпросмотр',
-    'card.reveal': 'Показать e-mail',
-    'card.hideData': 'Скрыть e-mail',
     'card.template': 'Заполнить шаблон',
     'card.copy': 'Копировать',
     'context.copyImage': 'Копировать картинку',
@@ -119,7 +117,6 @@ const I18N = {
     'settings.autostart': 'Запуск при входе в Windows',
     'settings.showStatusBar': 'Показывать строку состояния',
     'settings.pinWindow': 'Не закрывать при потере фокуса',
-    'settings.maskPii': 'Маскировать e-mail',
     'settings.incognito': 'Не записывать новые копирования',
     'settings.maxItems': 'Максимум записей',
     'settings.group.storage': 'Хранилище',
@@ -228,8 +225,6 @@ const I18N = {
     'card.delete': 'Delete',
     'card.edit': 'Note and tags',
     'card.preview': 'Preview',
-    'card.reveal': 'Reveal e-mail',
-    'card.hideData': 'Hide e-mail',
     'card.template': 'Fill template',
     'card.copy': 'Copy',
     'context.copyImage': 'Copy image',
@@ -304,7 +299,6 @@ const I18N = {
     'settings.autostart': 'Start with Windows',
     'settings.showStatusBar': 'Show status bar',
     'settings.pinWindow': 'Keep open when focus is lost',
-    'settings.maskPii': 'Mask e-mails',
     'settings.incognito': 'Do not record new copies',
     'settings.maxItems': 'Maximum items',
     'settings.group.storage': 'Storage',
@@ -569,7 +563,6 @@ const DEFAULT_SETTINGS = {
   slotKeys: '1,2,3,4,5,6,7,8,9',
   skipUpdateVersion: null,
   maxStorageMb: 200,
-  maskPii: true,
   captureEnabled: true,
   screenshotsDir: null,
 };
@@ -598,8 +591,6 @@ let previewState = null; // { id, imageSrc, loading, error }
 let monitorList = []; // список мониторов для настроек
 let previewWindowExpanded = false;
 let dialogWindowExpanded = false;
-// Reveal is display-only: the stored clipboard text is untouched.
-let revealedPiiIds = new Set();
 let templateDialog = null; // { id, text, fields: [] }
 let multiSelected = new Set();
 let dragSelect = null; // { startId, startX, startY, base, additive, wasSelected, moved, active }
@@ -790,6 +781,8 @@ function normalizeSettings(raw) {
   const pinWindow = merged.pinWindow ?? merged.pin_window;
   merged.pinWindow = typeof pinWindow === 'boolean' ? pinWindow : DEFAULT_SETTINGS.pinWindow;
   delete merged.pin_window;
+  delete merged.maskPii;
+  delete merged.mask_pii;
   const screenshotsDir = merged.screenshotsDir ?? merged.screenshots_dir;
   merged.screenshotsDir = typeof screenshotsDir === 'string' && screenshotsDir.trim()
     ? screenshotsDir.trim()
@@ -1028,32 +1021,9 @@ function getContentText(item) {
   return preview;
 }
 
-function maskPii(text) {
-  // Numbers and passwords stay readable. Only e-mails are hidden, and even
-  // an e-mail-shaped credential value is protected from masking.
-  const protectedRanges = [];
-  const credential = /((?:\b(?:password|passwd|pwd|pass|secret|token|api[_-]?key)\b|пароль)\s*[:=]\s*)(\S+)/gi;
-  let match;
-  while ((match = credential.exec(text)) !== null) {
-    protectedRanges.push([match.index + match[1].length, match.index + match[0].length]);
-  }
-  const isProtected = (offset, length) =>
-    protectedRanges.some(([start, end]) => offset >= start && offset + length <= end);
-
-  return text.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, (value, offset) =>
-    isProtected(offset, value.length) ? value : '***@***');
-}
-
-function hasPii(text) {
-  return text !== maskPii(text);
-}
-
 function getContentPreview(item) {
   const text = getContentText(item);
-  const preview = text.length > 80 ? text.slice(0, 80) + '...' : text;
-  // Support operators often paste e-mails; keep them out of the visible
-  // preview until the operator explicitly reveals that card.
-  return settings.maskPii && !revealedPiiIds.has(item.id) ? maskPii(preview) : preview;
+  return text.length > 80 ? text.slice(0, 80) + '...' : text;
 }
 
 function itemTags(item) {
@@ -1398,7 +1368,6 @@ async function handlePurgePinned() {
         previewState = null;
         templateDialog = null;
         selectedId = null;
-        revealedPiiIds.clear();
         multiSelected.clear();
         syncKeepOpen();
         render();
@@ -1846,7 +1815,6 @@ function cardSignature(item) {
     itemTags(item).join('\u001f'),
     itemNote(item),
     itemFolder(item),
-    revealedPiiIds.has(item.id),
     pinnedSlot(item),
     text.length,
     text.slice(0, 120),
@@ -2040,10 +2008,7 @@ function renderItemMeta(item) {
 
 function cardActionButtons(item) {
   const deleteLabel = escapeAttr(t('card.delete'));
-  const revealLabel = escapeAttr(revealedPiiIds.has(item.id) ? t('card.hideData') : t('card.reveal'));
-  const canReveal = settings.maskPii && hasPii(getContentText(item));
   return `
-    ${canReveal ? `<button class="card-action-btn" data-action="reveal" title="${revealLabel}" aria-label="${revealLabel}">${icon(revealedPiiIds.has(item.id) ? 'eyeOff' : 'eye')}</button>` : ''}
     ${templateText(item) ? `<button class="card-action-btn" data-action="template" title="${escapeAttr(t('card.template'))}" aria-label="${escapeAttr(t('card.template'))}">${icon('template')}</button>` : ''}
     <button class="card-action-btn" data-action="copy" title="${escapeAttr(t('card.copy'))}" aria-label="${escapeAttr(t('card.copy'))}">${icon('clipboard')}</button>
     <button class="card-action-btn" data-action="multiselect" title="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}" aria-label="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}">${icon(multiSelected.has(item.id) ? 'checkSquare' : 'square')}</button>
@@ -2199,10 +2164,6 @@ function renderSettings() {
           <div class="settings-row">
             <span class="settings-label">${t('settings.pinWindow')}</span>
             <div class="toggle ${settings.pinWindow ? 'active' : ''}" id="setting-pin"></div>
-          </div>
-          <div class="settings-row">
-            <span class="settings-label">${t('settings.maskPii')}</span>
-            <div class="toggle ${settings.maskPii ? 'active' : ''}" id="setting-maskpii"></div>
           </div>
           <div class="settings-row">
             <span class="settings-label">${t('settings.incognito')}</span>
@@ -2752,12 +2713,7 @@ function setupDelegatedEvents() {
       const id = card ? Number(card.dataset.id) : NaN;
       if (Number.isNaN(id)) return;
       const action = actionBtn.dataset.action;
-      if (action === 'reveal') {
-        if (revealedPiiIds.has(id)) revealedPiiIds.delete(id);
-        else revealedPiiIds.add(id);
-        render();
-      }
-      else if (action === 'pin') handlePin(id);
+      if (action === 'pin') handlePin(id);
       else if (action === 'delete') handleDelete(id);
       else if (action === 'edit') openEditDialog(id);
       else if (action === 'folder') openEditDialog(id, true);
@@ -3085,12 +3041,6 @@ function bindSettingsEvents() {
   document.getElementById('setting-pin')?.addEventListener('click', (e) => {
     settings.pinWindow = !settings.pinWindow;
     e.currentTarget.classList.toggle('active');
-  });
-
-  document.getElementById('setting-maskpii')?.addEventListener('click', (e) => {
-    settings.maskPii = !settings.maskPii;
-    e.currentTarget.classList.toggle('active');
-    render();
   });
 
   document.getElementById('setting-capture')?.addEventListener('click', (e) => {
