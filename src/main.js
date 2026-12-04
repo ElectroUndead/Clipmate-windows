@@ -588,6 +588,8 @@ let dialogWindowExpanded = false;
 let revealedPiiIds = new Set();
 let templateDialog = null; // { id, text, fields: [] }
 let multiSelected = new Set();
+let dragSelect = null; // { startId, startX, startY, base, additive, wasSelected, moved, active }
+let suppressCardClickUntil = 0;
 
 // Пока открыт предпросмотр, окно разворачивается почти на весь экран:
 // иначе в нижней панели высотой 280 px ничего не разглядеть.
@@ -1096,6 +1098,62 @@ function clearMultiSelection() {
   syncKeepOpen();
   render();
   return true;
+}
+
+function cardAtPoint(x, y) {
+  const cards = [...document.querySelectorAll('.clip-card[data-id]')];
+  let nearest = null;
+  let nearestDistance = 160 * 160;
+  for (const card of cards) {
+    const rect = card.getBoundingClientRect();
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+      return card;
+    }
+    const dx = Math.max(rect.left - x, 0, x - rect.right);
+    const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+    const distance = dx * dx + dy * dy;
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearest = card;
+    }
+  }
+  return nearest;
+}
+
+function applyDragSelection(x, y) {
+  if (!dragSelect) return;
+  const items = getDisplayItems();
+  const startIndex = items.findIndex(item => item.id === dragSelect.startId);
+  if (startIndex === -1) return;
+  const card = cardAtPoint(x, y);
+  const targetId = card ? Number(card.dataset.id) : dragSelect.startId;
+  let currentIndex = items.findIndex(item => item.id === targetId);
+  if (currentIndex === -1) currentIndex = startIndex;
+  const from = Math.min(startIndex, currentIndex);
+  const to = Math.max(startIndex, currentIndex);
+  const next = new Set(dragSelect.additive ? dragSelect.base : []);
+  for (let i = from; i <= to; i += 1) next.add(items[i].id);
+
+  const previous = multiSelected;
+  multiSelected = next;
+  for (const id of new Set([...previous, ...next])) {
+    if (previous.has(id) === next.has(id)) continue;
+    const cardEl = document.querySelector(`.clip-card[data-id="${id}"]`);
+    const item = history.find(entry => entry.id === id);
+    if (cardEl && item) updateCardChrome(cardEl, item);
+  }
+}
+
+function finishDragSelect() {
+  if (!dragSelect) return;
+  const wasActive = dragSelect.active;
+  dragSelect = null;
+  document.getElementById('app')?.classList.remove('drag-selecting');
+  if (!wasActive) return;
+  // The click that follows a drag would otherwise select a single card.
+  suppressCardClickUntil = performance.now() + 500;
+  syncKeepOpen();
+  render();
 }
 
 function getSequenceText(ids) {
@@ -2544,12 +2602,64 @@ function setupDelegatedEvents() {
   if (!app || app.dataset.delegated === '1') return;
   app.dataset.delegated = '1';
 
+  // Plain left-button drag selects the cards under the pointer. Dragging an
+  // already selected card still uses the native drag payload for drag-out.
+  app.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const card = e.target.closest?.('.clip-card');
+    if (!card || e.target.closest?.('.card-action-btn')) return;
+    const id = Number(card.dataset.id);
+    if (Number.isNaN(id)) return;
+    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    dragSelect = {
+      startId: id,
+      startX: e.clientX,
+      startY: e.clientY,
+      base: additive ? new Set(multiSelected) : new Set(),
+      additive,
+      wasSelected: multiSelected.has(id),
+      moved: false,
+      active: false,
+    };
+    // Native drag suppresses the pointermove stream, so an unselected card
+    // must not start one while the user is sweeping across the list.
+    if (!dragSelect.wasSelected) e.preventDefault();
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!dragSelect) return;
+    if ((e.buttons & 1) === 0) {
+      finishDragSelect();
+      return;
+    }
+    if (!dragSelect.moved) {
+      const dx = e.clientX - dragSelect.startX;
+      const dy = e.clientY - dragSelect.startY;
+      if (dx * dx + dy * dy < 25) return;
+      dragSelect.moved = true;
+      dragSelect.active = true;
+      app.classList.add('drag-selecting');
+    }
+    applyDragSelection(e.clientX, e.clientY);
+  });
+
+  window.addEventListener('pointerup', finishDragSelect);
+  window.addEventListener('pointercancel', finishDragSelect);
+
   // Dragging a card out puts its text (or the whole selected sequence) into
   // the OS drag payload so it can be dropped straight into a text field.
   app.addEventListener('dragstart', (e) => {
     const source = e.target.closest?.('.clip-card');
     if (!source || e.target.closest?.('.card-action-btn')) {
       e.preventDefault();
+      return;
+    }
+    if (dragSelect && !dragSelect.wasSelected) {
+      e.preventDefault();
+      dragSelect.moved = true;
+      dragSelect.active = true;
+      app.classList.add('drag-selecting');
+      applyDragSelection(e.clientX, e.clientY);
       return;
     }
     const id = Number(source.dataset.id);
@@ -2567,10 +2677,17 @@ function setupDelegatedEvents() {
 
   app.addEventListener('dragend', (e) => {
     e.target.closest?.('.clip-card')?.classList.remove('drag-source');
+    dragSelect = null;
+    app.classList.remove('drag-selecting');
     syncKeepOpen();
   });
 
   app.addEventListener('click', (e) => {
+    if (performance.now() < suppressCardClickUntil && e.target.closest?.('.clip-card')) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const tag = e.target.closest?.('.tag-pill.clickable');
     if (tag) {
       e.stopPropagation();
@@ -2620,7 +2737,17 @@ function setupDelegatedEvents() {
     }
 
     const card = e.target.closest?.('.clip-card');
-    if (!card) return;
+    if (!card) {
+      // A click on the empty part of the list drops both the batch selection
+      // and the single-card highlight, so the panel returns to a clean state.
+      if (e.target.closest?.('.content-area') && (multiSelected.size > 0 || selectedId !== null)) {
+        multiSelected.clear();
+        selectedId = null;
+        syncKeepOpen();
+        render();
+      }
+      return;
+    }
     const id = Number(card.dataset.id);
     // Ctrl+click adds/removes the clip from the paste sequence without
     // replacing the current single selection.
