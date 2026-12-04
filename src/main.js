@@ -118,6 +118,9 @@ const I18N = {
     'settings.maxItems': 'Максимум записей',
     'settings.group.storage': 'Хранилище',
     'settings.maxStorage': 'Лимит для изображений',
+    'settings.screenshotsDir': 'Папка для скриншотов',
+    'settings.screenshotsPick': 'Выбрать папку',
+    'settings.screenshotsPlaceholder': 'По умолчанию — папка приложения',
     'settings.unlimited': 'Без ограничений',
     'settings.usage': 'Текущий объём',
     'settings.loading': 'Загрузка…',
@@ -280,6 +283,9 @@ const I18N = {
     'settings.maxItems': 'Maximum items',
     'settings.group.storage': 'Storage',
     'settings.maxStorage': 'Image storage limit',
+    'settings.screenshotsDir': 'Screenshots folder',
+    'settings.screenshotsPick': 'Choose folder',
+    'settings.screenshotsPlaceholder': 'Default — app folder',
     'settings.unlimited': 'Unlimited',
     'settings.usage': 'Current usage',
     'settings.loading': 'Loading…',
@@ -482,6 +488,7 @@ const DEFAULT_SETTINGS = {
   maxStorageMb: 200,
   maskPii: true,
   captureEnabled: true,
+  screenshotsDir: null,
 };
 
 let history = [];
@@ -692,6 +699,11 @@ function normalizeSettings(raw) {
     const index = Number(merged.monitorIndex);
     merged.monitorIndex = Number.isInteger(index) && index >= 0 ? index : null;
   }
+  const screenshotsDir = merged.screenshotsDir ?? merged.screenshots_dir;
+  merged.screenshotsDir = typeof screenshotsDir === 'string' && screenshotsDir.trim()
+    ? screenshotsDir.trim()
+    : null;
+  delete merged.screenshots_dir;
   return merged;
 }
 
@@ -1957,6 +1969,15 @@ function renderSettings() {
               <option value="0" ${settings.maxStorageMb === 0 ? 'selected' : ''}>${t('settings.unlimited')}</option>
             </select>
           </div>
+          <div class="settings-row screenshots-dir-row">
+            <span class="settings-label">${t('settings.screenshotsDir')}</span>
+            <div class="screenshots-dir-controls">
+              <input class="settings-input" id="setting-screenshots-dir" type="text" spellcheck="false"
+                     value="${escapeAttr(settings.screenshotsDir || '')}"
+                     placeholder="${escapeAttr(t('settings.screenshotsPlaceholder'))}" />
+              <button class="btn-secondary" id="btn-pick-screenshots-dir">${t('settings.screenshotsPick')}</button>
+            </div>
+          </div>
           <div class="settings-row storage-info-row" id="storage-info-row">
             <span class="settings-label">${t('settings.usage')}</span>
             <span class="storage-info-value" id="storage-info-value">${t('settings.loading')}</span>
@@ -2620,6 +2641,22 @@ function bindSettingsEvents() {
   document.getElementById('setting-theme')?.addEventListener('change', (e) => { settings.theme = e.target.value; });
   document.getElementById('setting-maxitems')?.addEventListener('change', (e) => { settings.maxItems = parseInt(e.target.value); });
   document.getElementById('setting-maxstorage')?.addEventListener('change', (e) => { settings.maxStorageMb = parseInt(e.target.value); });
+  document.getElementById('setting-screenshots-dir')?.addEventListener('input', (e) => {
+    settings.screenshotsDir = e.target.value.trim() || null;
+  });
+  document.getElementById('btn-pick-screenshots-dir')?.addEventListener('click', async () => {
+    try {
+      const picked = await invoke('pick_screenshots_folder');
+      if (picked) {
+        settings.screenshotsDir = picked;
+        render();
+      }
+    } catch (e) {
+      console.error(e);
+      settingsError = t('toast.saveFailed');
+      render();
+    }
+  });
 
   document.getElementById('setting-language')?.addEventListener('change', (e) => {
     settings.language = e.target.value === 'en' ? 'en' : 'ru';

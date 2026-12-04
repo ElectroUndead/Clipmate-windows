@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, RwLock};
 
 use serde::{Deserialize, Serialize};
 
@@ -63,6 +63,9 @@ pub struct AppSettings {
     pub mask_pii: bool,
     #[serde(default = "default_true", alias = "capture_enabled")]
     pub capture_enabled: bool,
+    /// Куда сохранять новые скриншоты. None = стандартная папка приложения.
+    #[serde(default, alias = "screenshots_dir")]
+    pub screenshots_dir: Option<String>,
 }
 
 fn default_language() -> String {
@@ -90,6 +93,7 @@ impl Default for AppSettings {
             language: default_language(),
             mask_pii: true,
             capture_enabled: true,
+            screenshots_dir: None,
         }
     }
 }
@@ -130,7 +134,35 @@ pub fn data_dir() -> PathBuf {
     dir
 }
 
+static SCREENSHOTS_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
+
+/// Устанавливает папку для новых скриншотов. None возвращает поведение по умолчанию.
+pub fn set_screenshots_dir(value: Option<&str>) {
+    let next = value
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+
+    if let Some(dir) = &next {
+        if fs::create_dir_all(dir).is_err() {
+            log_msg(&format!("Не удалось использовать папку для скриншотов: {}", dir.display()));
+            return;
+        }
+    }
+
+    if let Ok(mut guard) = SCREENSHOTS_DIR.write() {
+        *guard = next;
+    }
+}
+
 pub fn images_dir() -> PathBuf {
+    if let Ok(guard) = SCREENSHOTS_DIR.read() {
+        if let Some(dir) = guard.as_ref() {
+            fs::create_dir_all(dir).ok();
+            return dir.clone();
+        }
+    }
+
     let dir = data_dir().join("images");
     fs::create_dir_all(&dir).ok();
     dir
@@ -573,6 +605,14 @@ mod tests {
         assert_eq!(restored.tags, item.tags);
         assert_eq!(restored.note, item.note);
         assert_eq!(restored.folder, item.folder);
+    }
+
+    #[test]
+    fn screenshots_dir_override() {
+        let dir = std::env::temp_dir().join("clipmate_screenshots_dir_test");
+        set_screenshots_dir(Some(dir.to_string_lossy().as_ref()));
+        assert_eq!(images_dir(), dir);
+        set_screenshots_dir(None);
     }
 
     #[test]

@@ -1,4 +1,5 @@
 use std::fs;
+use std::os::windows::process::CommandExt;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -116,6 +117,34 @@ pub fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
     }).collect())
 }
 
+/// Native folder picker for the screenshots directory.
+#[tauri::command]
+pub fn pick_screenshots_folder() -> Result<Option<String>, String> {
+    let script = r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$d = New-Object System.Windows.Forms.FolderBrowserDialog
+$d.Description = 'Выберите папку для скриншотов'
+$d.ShowNewFolderButton = $true
+if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+  [Console]::Out.Write($d.SelectedPath)
+}
+"#;
+
+    let output = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-STA", "-Command", script])
+        .creation_flags(0x08000000) // CREATE_NO_WINDOW
+        .output()
+        .map_err(|e| e.to_string())?;
+
+    if !output.status.success() {
+        return Err(format!("Не удалось открыть выбор папки: {}", output.status));
+    }
+
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    Ok(if path.is_empty() { None } else { Some(path) })
+}
+
 #[tauri::command]
 pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     // 检测快捷键变化
@@ -134,6 +163,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
         *settings = new_settings.clone();
     }
     save_settings(&new_settings);
+    set_screenshots_dir(new_settings.screenshots_dir.as_deref());
 
     // max_items 变小时裁剪历史
     {

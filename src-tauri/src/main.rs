@@ -49,6 +49,7 @@ fn main() {
     // 加载数据
     let mut history = load_history();
     let settings = load_settings();
+    set_screenshots_dir(settings.screenshots_dir.as_deref());
     let next_id = history.iter().map(|i| i.id).max().unwrap_or(0) + 1;
 
     // 启动时按 max_items 裁剪历史（避免已有条数超过设置上限）
@@ -361,6 +362,7 @@ fn main() {
             commands::get_history,
             commands::get_settings,
             commands::list_monitors,
+            commands::pick_screenshots_folder,
             commands::save_settings_cmd,
             commands::delete_item,
             commands::pin_item,

@@ -702,6 +702,25 @@ html, body {
 
 .settings-select:focus { border-color: var(--accent); }
 
+.settings-input {
+  background: var(--surface);
+  border: 0.5px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  padding: 4px 8px;
+  font-size: 11.5px;
+  outline: none;
+  min-width: 0;
+}
+
+.settings-input:focus { border-color: var(--accent); }
+
+.screenshots-dir-row { align-items: flex-start; }
+.screenshots-dir-row .settings-label { padding-top: 5px; white-space: nowrap; }
+.screenshots-dir-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 0; }
+.screenshots-dir-controls .settings-input { width: 220px; max-width: 52vw; }
+.screenshots-dir-controls .btn-secondary { padding: 3px 10px; font-size: 11.5px; }
+
 .settings-select option {
   background: #2a2a2e;
   color: var(--text-primary);
