@@ -85,6 +85,7 @@ fn main() {
         last_shown: Mutex::new(std::time::Instant::now() - Duration::from_secs(10)),
         autostart_menu_text: Mutex::new(auto_start_label.to_string()),
         keep_open: Mutex::new(false),
+        external_hwnd: Mutex::new(None),
     };
 
     log_msg("Сборка приложения Tauri...");
@@ -96,6 +97,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             log_msg("Запущен второй экземпляр, фокус на существующем окне");
             if let Some(window) = app.get_webview_window("main") {
+                crate::commands::remember_external_window(app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
                 let _ = window.show();
                 let _ = window.set_skip_taskbar(true);
                 let _ = window.set_focus();
@@ -165,6 +167,7 @@ fn main() {
                         match event.id.as_ref() {
                             "show" => {
                                 if let Some(window) = app.get_webview_window("main") {
+                                    crate::commands::remember_external_window(app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
                                     let _ = window.show();
                                     let _ = window.set_skip_taskbar(true);
                                     let _ = window.set_focus();
@@ -489,6 +492,7 @@ fn register_global_shortcut(app: &AppHandle, shortcut: &str) {
                 if window.is_visible().unwrap_or(false) {
                     let _ = window.hide();
                 } else {
+                    crate::commands::remember_external_window(app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
                     let _ = window.show();
                     let _ = window.set_skip_taskbar(true);
                     let _ = window.set_focus();
@@ -510,6 +514,7 @@ fn register_global_shortcut(app: &AppHandle, shortcut: &str) {
                 if let Some(window) = app.get_webview_window("main") {
                     if window.is_visible().unwrap_or(false) { let _ = window.hide(); }
                     else {
+                        crate::commands::remember_external_window(app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
                         let _ = window.show(); let _ = window.set_skip_taskbar(true); let _ = window.set_focus();
                         let _ = window.emit("window-shown", ());
                         if let Some(state) = app.try_state::<AppState>() {

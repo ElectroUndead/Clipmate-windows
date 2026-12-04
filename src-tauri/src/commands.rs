@@ -69,6 +69,46 @@ pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
     let _ = window.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
 }
 
+/// Remember which window had focus before ClipMate took it. Paste restores
+/// this handle so Ctrl+V reaches the original field without hiding ClipMate.
+pub(crate) fn remember_external_window(app: &AppHandle, window_hwnd: isize) {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+        let hwnd = unsafe { GetForegroundWindow() }.0 as isize;
+        if hwnd != 0 && hwnd != window_hwnd {
+            if let Some(state) = app.try_state::<AppState>() {
+                if let Ok(mut saved) = state.external_hwnd.lock() {
+                    *saved = Some(hwnd);
+                }
+            }
+        }
+    }
+}
+
+/// Return focus to the window ClipMate was opened from. The ClipMate window
+/// itself stays visible; only keyboard focus moves back to the target field.
+fn focus_external_window(state: &AppState) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            IsWindow, SetForegroundWindow, ShowWindow, SW_RESTORE,
+        };
+        let saved = state.external_hwnd.lock().ok().and_then(|g| *g);
+        if let Some(raw) = saved {
+            let hwnd = HWND(raw as *mut core::ffi::c_void);
+            if unsafe { IsWindow(hwnd) }.as_bool() {
+                let _ = unsafe { ShowWindow(hwnd, SW_RESTORE) };
+                if unsafe { SetForegroundWindow(hwnd) }.as_bool() {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 // ─── 剪贴板监听命令 ────────────────────────────────────────────
 
 #[tauri::command]
@@ -432,23 +472,34 @@ pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> R
         }
     }
 
-    // 先隐藏窗口，再模拟粘贴（隐藏后焦点回到上一个应用，Ctrl+V 才能正确粘贴）
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.hide();
+    // Return focus to the window ClipMate was opened from so Ctrl+V reaches
+    // the original field. The ClipMate window itself stays visible.
+    if !focus_external_window(&state) {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.hide();
+        }
+    }
+    // Suppress focus-loss auto-hide while the synthetic Ctrl+V is delivered.
+    if let Ok(mut last_shown) = state.last_shown.lock() {
+        *last_shown = std::time::Instant::now();
     }
 
-    // 延迟模拟 Ctrl+V，等待焦点切换完成
     std::thread::sleep(std::time::Duration::from_millis(100));
     simulate_paste();
     Ok(())
 }
 
 #[tauri::command]
-pub fn paste_text(text: String, app: AppHandle) -> Result<(), String> {
+pub fn paste_text(text: String, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
     clipboard.set_text(text).map_err(|e| e.to_string())?;
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.hide();
+    if !focus_external_window(&state) {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.hide();
+        }
+    }
+    if let Ok(mut last_shown) = state.last_shown.lock() {
+        *last_shown = std::time::Instant::now();
     }
     std::thread::sleep(Duration::from_millis(100));
     simulate_paste();
@@ -682,6 +733,7 @@ pub fn toggle_window(app: AppHandle, state: State<'_, AppState>) {
         if window.is_visible().unwrap_or(false) {
             let _ = window.hide();
         } else {
+            remember_external_window(&app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
             position_window(&window, &app);
             let _ = window.show();
             let _ = window.set_skip_taskbar(true);
@@ -710,6 +762,7 @@ pub fn set_keep_open(enabled: bool, state: State<'_, AppState>) {
 #[tauri::command]
 pub fn show_window(app: AppHandle, state: State<'_, AppState>) {
     if let Some(window) = app.get_webview_window("main") {
+        remember_external_window(&app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
         position_window(&window, &app);
         let _ = window.show();
         let _ = window.set_skip_taskbar(true);
