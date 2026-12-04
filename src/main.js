@@ -44,6 +44,7 @@ const I18N = {
     'card.reveal': 'Показать телефон и e-mail',
     'card.hideData': 'Скрыть телефон и e-mail',
     'card.template': 'Заполнить шаблон',
+    'card.copy': 'Копировать',
     'context.copyImage': 'Копировать картинку',
     'card.multiSelect': 'Выделить для пакета',
     'card.multiSelected': 'Снять выделение',
@@ -205,6 +206,7 @@ const I18N = {
     'card.reveal': 'Reveal phone and e-mail',
     'card.hideData': 'Hide phone and e-mail',
     'card.template': 'Fill template',
+    'card.copy': 'Copy',
     'context.copyImage': 'Copy image',
     'card.multiSelect': 'Add to sequence',
     'card.multiSelected': 'Remove from sequence',
@@ -1784,6 +1786,7 @@ function cardActionButtons(item) {
   return `
     ${canReveal ? `<button class="card-action-btn" data-action="reveal" title="${revealLabel}" aria-label="${revealLabel}">${icon(revealedPiiIds.has(item.id) ? 'eyeOff' : 'eye')}</button>` : ''}
     ${templateText(item) ? `<button class="card-action-btn" data-action="template" title="${escapeAttr(t('card.template'))}" aria-label="${escapeAttr(t('card.template'))}">${icon('template')}</button>` : ''}
+    <button class="card-action-btn" data-action="copy" title="${escapeAttr(t('card.copy'))}" aria-label="${escapeAttr(t('card.copy'))}">${icon('clipboard')}</button>
     <button class="card-action-btn" data-action="multiselect" title="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}" aria-label="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}">${icon(multiSelected.has(item.id) ? 'checkSquare' : 'square')}</button>
     <button class="card-action-btn" data-action="preview" title="${escapeAttr(t('card.preview'))}">${icon('eye')}</button>
     <button class="card-action-btn" data-action="folder" title="${escapeAttr(t('folders.move'))}" aria-label="${escapeAttr(t('folders.move'))}">${icon('folder')}</button>
@@ -2346,6 +2349,7 @@ function setupDelegatedEvents() {
       else if (action === 'edit') openEditDialog(id);
       else if (action === 'folder') openEditDialog(id, true);
       else if (action === 'template') openTemplateDialog(id);
+      else if (action === 'copy') handleCopy(id);
       else if (action === 'multiselect') toggleMultiSelect(id);
       else if (action === 'preview') openPreview(id);
       return;

@@ -426,7 +426,8 @@ pub fn paste_text(text: String, app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn copy_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+/// Copies a clip without hiding the window so several clips can be copied in a row.
+pub fn copy_item(item_id: i64, state: State<'_, AppState>) -> Result<(), String> {
     let history = state.history.lock().map_err(|e| e.to_string())?;
     let item = history.iter().find(|i| i.id == item_id)
         .ok_or("Элемент не найден")?
@@ -456,11 +457,6 @@ pub fn copy_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Re
             };
             clipboard.set_image(img_data).map_err(|e| e.to_string())?;
         }
-    }
-
-    // 复制后自动隐藏窗口
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.hide();
     }
 
     Ok(())
