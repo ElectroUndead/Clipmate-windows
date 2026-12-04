@@ -39,6 +39,8 @@ const I18N = {
     'card.delete': 'Удалить',
     'card.edit': 'Заметка и теги',
     'card.preview': 'Предпросмотр',
+    'card.reveal': 'Показать телефон и e-mail',
+    'card.hideData': 'Скрыть телефон и e-mail',
 
     'tags.filterLabel': 'Теги',
     'tags.all': 'Все',
@@ -74,6 +76,7 @@ const I18N = {
     'settings.group.general': 'Общие',
     'settings.autostart': 'Запуск при входе в Windows',
     'settings.showStatusBar': 'Показывать строку состояния',
+    'settings.maskPii': 'Маскировать телефоны и e-mail',
     'settings.maxItems': 'Максимум записей',
     'settings.group.storage': 'Хранилище',
     'settings.maxStorage': 'Лимит для изображений',
@@ -158,6 +161,8 @@ const I18N = {
     'card.delete': 'Delete',
     'card.edit': 'Note and tags',
     'card.preview': 'Preview',
+    'card.reveal': 'Reveal phone and e-mail',
+    'card.hideData': 'Hide phone and e-mail',
 
     'tags.filterLabel': 'Tags',
     'tags.all': 'All',
@@ -193,6 +198,7 @@ const I18N = {
     'settings.group.general': 'General',
     'settings.autostart': 'Start with Windows',
     'settings.showStatusBar': 'Show status bar',
+    'settings.maskPii': 'Mask phones and e-mails',
     'settings.maxItems': 'Maximum items',
     'settings.group.storage': 'Storage',
     'settings.maxStorage': 'Image storage limit',
@@ -310,6 +316,8 @@ const DEFAULT_SETTINGS = {
   settingsShortcut: 'Ctrl+Shift+S',
   skipUpdateVersion: null,
   maxStorageMb: 200,
+  maskPii: true,
+  captureEnabled: true,
 };
 
 let history = [];
@@ -333,6 +341,8 @@ let storageInfo = null; // { totalSizeMb, imageCount }
 let editDialog = null; // { id, tags: [], note, tagInput }
 let previewState = null; // { id, imageSrc, loading, error }
 let previewWindowExpanded = false;
+// Reveal is display-only: the stored clipboard text is untouched.
+let revealedPiiIds = new Set();
 
 // Пока открыт предпросмотр, окно разворачивается почти на весь экран:
 // иначе в нижней панели высотой 280 px ничего не разглядеть.
@@ -689,9 +699,22 @@ function getContentText(item) {
   return preview;
 }
 
+function maskPii(text) {
+  return text
+    .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '***@***')
+    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '•••');
+}
+
+function hasPii(text) {
+  return text !== maskPii(text);
+}
+
 function getContentPreview(item) {
   const text = getContentText(item);
-  return text.length > 80 ? text.slice(0, 80) + '...' : text;
+  const preview = text.length > 80 ? text.slice(0, 80) + '...' : text;
+  // Support operators often paste phone numbers and e-mails; keep them out of
+  // the visible preview until the operator explicitly reveals that card.
+  return settings.maskPii && !revealedPiiIds.has(item.id) ? maskPii(preview) : preview;
 }
 
 function itemTags(item) {
@@ -1190,6 +1213,7 @@ function cardSignature(item) {
     getContentType(item),
     itemTags(item).join('\u001f'),
     itemNote(item),
+    revealedPiiIds.has(item.id),
     text.length,
     text.slice(0, 120),
   ].join('\u001e'));
@@ -1326,7 +1350,10 @@ function renderItemMeta(item) {
 
 function cardActionButtons(item) {
   const deleteLabel = escapeAttr(t('card.delete'));
+  const revealLabel = escapeAttr(revealedPiiIds.has(item.id) ? t('card.hideData') : t('card.reveal'));
+  const canReveal = settings.maskPii && hasPii(getContentText(item));
   return `
+    ${canReveal ? `<button class="card-action-btn" data-action="reveal" title="${revealLabel}" aria-label="${revealLabel}">${revealedPiiIds.has(item.id) ? '🔒' : '🔍'}</button>` : ''}
     <button class="card-action-btn" data-action="preview" title="${escapeAttr(t('card.preview'))}">👁</button>
     <button class="card-action-btn" data-action="edit" title="${escapeAttr(t('card.edit'))}">✏️</button>
     <button class="card-action-btn ${item.pinned ? 'pin-active' : ''}" data-action="pin" title="${escapeAttr(item.pinned ? t('card.unpin') : t('card.pin'))}">📌</button>
@@ -1454,6 +1481,10 @@ function renderSettings() {
           <div class="settings-row">
             <span class="settings-label">${t('settings.showStatusBar')}</span>
             <div class="toggle ${settings.showStatusBar ? 'active' : ''}" id="setting-statusbar"></div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">${t('settings.maskPii')}</span>
+            <div class="toggle ${settings.maskPii ? 'active' : ''}" id="setting-maskpii"></div>
           </div>
           <div class="settings-row">
             <span class="settings-label">${t('settings.maxItems')}</span>
@@ -1772,7 +1803,12 @@ function setupDelegatedEvents() {
       const id = card ? Number(card.dataset.id) : NaN;
       if (Number.isNaN(id)) return;
       const action = actionBtn.dataset.action;
-      if (action === 'pin') handlePin(id);
+      if (action === 'reveal') {
+        if (revealedPiiIds.has(id)) revealedPiiIds.delete(id);
+        else revealedPiiIds.add(id);
+        render();
+      }
+      else if (action === 'pin') handlePin(id);
       else if (action === 'delete') handleDelete(id);
       else if (action === 'edit') openEditDialog(id);
       else if (action === 'preview') openPreview(id);
@@ -2008,6 +2044,12 @@ function bindSettingsEvents() {
   document.getElementById('setting-statusbar')?.addEventListener('click', (e) => {
     settings.showStatusBar = !settings.showStatusBar;
     e.currentTarget.classList.toggle('active');
+  });
+
+  document.getElementById('setting-maskpii')?.addEventListener('click', (e) => {
+    settings.maskPii = !settings.maskPii;
+    e.currentTarget.classList.toggle('active');
+    render();
   });
 
   document.getElementById('recorder-toggle')?.addEventListener('click', () => startRecording('toggle'));

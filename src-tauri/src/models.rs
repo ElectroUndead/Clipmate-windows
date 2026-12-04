@@ -53,10 +53,18 @@ pub struct AppSettings {
     /// Язык интерфейса: "ru" | "en". По умолчанию русский.
     #[serde(default = "default_language")]
     pub language: String,
+    #[serde(default = "default_true", alias = "mask_pii")]
+    pub mask_pii: bool,
+    #[serde(default = "default_true", alias = "capture_enabled")]
+    pub capture_enabled: bool,
 }
 
 fn default_language() -> String {
     "ru".to_string()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for AppSettings {
@@ -73,6 +81,8 @@ impl Default for AppSettings {
             max_storage_mb: 200,
             version: None,
             language: default_language(),
+            mask_pii: true,
+            capture_enabled: true,
         }
     }
 }
