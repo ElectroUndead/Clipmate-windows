@@ -49,7 +49,7 @@ const I18N = {
     'card.multiSelected': 'Снять выделение',
     'action.pasteSequence': 'Вставить выделенные',
     'status.sequence': 'пакет',
-    'status.ctrlClick': 'Ctrl+клик — пакет',
+    'status.ctrlClick': 'пакет',
     'toast.noSelection': 'Сначала выделите записи',
 
     'tab.client': 'Клиенты',
@@ -210,7 +210,7 @@ const I18N = {
     'card.multiSelected': 'Remove from sequence',
     'action.pasteSequence': 'Paste selected clips',
     'status.sequence': 'sequence',
-    'status.ctrlClick': 'Ctrl+click — sequence',
+    'status.ctrlClick': 'sequence',
     'toast.noSelection': 'Select clips first',
 
     'tab.client': 'Clients',
