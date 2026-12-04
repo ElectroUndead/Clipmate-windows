@@ -307,9 +307,6 @@ html, body {
   flex-direction: column;
 }
 
-/* Keep the first text line clear of the always-visible delete button. */
-.card-content:not(.image-content) { padding-right: 38px; }
-
 .card-content.image-content {
   padding: 0;
   align-items: center;
@@ -422,14 +419,18 @@ html, body {
 
 /* 操作按钮 */
 .card-actions {
-  position: absolute;
-  top: 4px;
-  right: 4px;
   display: flex;
   gap: 3px;
-  z-index: 2;
+  flex-shrink: 0;
+  margin-left: auto;
   opacity: 1;
   pointer-events: none;
+}
+
+.bottom-card .card-action-btn {
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
 }
 
 .right-card-actions {

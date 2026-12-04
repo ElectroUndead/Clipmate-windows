@@ -1322,9 +1322,6 @@ function renderBottomCard(item) {
 
   return `
     <div class="clip-card bottom-card ${isSelected ? 'selected' : ''}" data-id="${item.id}">
-      <div class="card-actions">
-        ${cardActionButtons(item)}
-      </div>
       <div class="card-content ${isImage ? 'image-content' : ''} ${hasMeta ? 'has-meta' : ''}">
         ${isImage ? `
           <img class="card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
@@ -1339,6 +1336,7 @@ function renderBottomCard(item) {
       <div class="card-footer">
         <span class="card-time">${formatTime(item.time)}</span>
         <span class="card-type-badge ${type}">${typeLabel(item)}</span>
+        <div class="card-actions">${cardActionButtons(item)}</div>
       </div>
     </div>
   `;
