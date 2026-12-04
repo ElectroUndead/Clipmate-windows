@@ -44,6 +44,11 @@ const I18N = {
     'card.reveal': 'Показать телефон и e-mail',
     'card.hideData': 'Скрыть телефон и e-mail',
     'card.template': 'Заполнить шаблон',
+    'card.multiSelect': 'Выделить для пакета',
+    'card.multiSelected': 'Снять выделение',
+    'action.pasteSequence': 'Вставить выделенные',
+    'status.sequence': 'пакет',
+    'toast.noSelection': 'Сначала выделите записи',
 
     'tab.client': 'Клиенты',
     'client.ungrouped': 'Без клиента',
@@ -183,6 +188,11 @@ const I18N = {
     'card.reveal': 'Reveal phone and e-mail',
     'card.hideData': 'Hide phone and e-mail',
     'card.template': 'Fill template',
+    'card.multiSelect': 'Add to sequence',
+    'card.multiSelected': 'Remove from sequence',
+    'action.pasteSequence': 'Paste selected clips',
+    'status.sequence': 'sequence',
+    'toast.noSelection': 'Select clips first',
 
     'tab.client': 'Clients',
     'client.ungrouped': 'No client',
@@ -378,6 +388,7 @@ let previewWindowExpanded = false;
 // Reveal is display-only: the stored clipboard text is untouched.
 let revealedPiiIds = new Set();
 let templateDialog = null; // { id, text, fields: [] }
+let multiSelected = new Set();
 
 // Пока открыт предпросмотр, окно разворачивается почти на весь экран:
 // иначе в нижней панели высотой 280 px ничего не разглядеть.
@@ -781,6 +792,26 @@ function templateFields(text) {
     if (!fields.includes(match[1])) fields.push(match[1]);
   }
   return fields;
+}
+
+function toggleMultiSelect(id) {
+  if (multiSelected.has(id)) multiSelected.delete(id);
+  else multiSelected.add(id);
+  render();
+}
+
+async function pasteSelectedSequence() {
+  if (multiSelected.size === 0) {
+    showToast(t('toast.noSelection'));
+    return;
+  }
+  // Keep clipboard order stable: history is chronological, not filtered order.
+  const text = history.filter(item => multiSelected.has(item.id))
+    .map(getContentText)
+    .join('\n');
+  await handlePasteText(text);
+  multiSelected.clear();
+  render();
 }
 
 function clientGroup(item) {
@@ -1251,6 +1282,7 @@ function render() {
           `).join('')}
         </div>
         <div class="top-actions">
+          <button class="top-action-btn" id="btn-paste-sequence" title="${escapeAttr(t('action.pasteSequence'))}">📑</button>
           <button class="top-action-btn" id="btn-purge-pinned" title="${escapeAttr(t('action.purgePinned'))}">🧹</button>
           <button class="top-action-btn" id="btn-clear" title="${escapeAttr(t('action.clearHistory'))}">🗑️</button>
           <button class="top-action-btn" id="btn-settings" title="${escapeAttr(t('action.settings'))}">⚙️</button>
@@ -1282,6 +1314,7 @@ function render() {
             <span><span class="kbd">Enter</span> ${t('status.paste')}</span>
             <span><span class="kbd">Esc</span> ${t('status.close')}</span>
             <span><span class="kbd">1–9</span> ${t('status.slots')}</span>
+            <span><span class="kbd">L</span> ${t('status.sequence')}</span>
           </div>
           <span class="version-badge">v${appVersion}</span>
         </div>
@@ -1355,6 +1388,16 @@ function hydrateCardImage(card, item) {
 
 function updateCardChrome(card, item) {
   card.classList.toggle('selected', item.id === selectedId);
+  const inSequence = multiSelected.has(item.id);
+  card.classList.toggle('multi-selected', inSequence);
+
+  const sequenceBtn = card.querySelector('.card-action-btn[data-action="multiselect"]');
+  if (sequenceBtn) {
+    const label = t(inSequence ? 'card.multiSelected' : 'card.multiSelect');
+    sequenceBtn.textContent = inSequence ? '☑️' : '⬜';
+    sequenceBtn.title = label;
+    sequenceBtn.setAttribute('aria-label', label);
+  }
 
   const timeEl = card.querySelector('.card-time');
   const nextTime = formatTime(item.time);
@@ -1501,6 +1544,7 @@ function cardActionButtons(item) {
   return `
     ${canReveal ? `<button class="card-action-btn" data-action="reveal" title="${revealLabel}" aria-label="${revealLabel}">${revealedPiiIds.has(item.id) ? '🔒' : '🔍'}</button>` : ''}
     ${templateText(item) ? `<button class="card-action-btn" data-action="template" title="${escapeAttr(t('card.template'))}" aria-label="${escapeAttr(t('card.template'))}">📝</button>` : ''}
+    <button class="card-action-btn" data-action="multiselect" title="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}" aria-label="${escapeAttr(t(multiSelected.has(item.id) ? 'card.multiSelected' : 'card.multiSelect'))}">${multiSelected.has(item.id) ? '☑️' : '⬜'}</button>
     <button class="card-action-btn" data-action="preview" title="${escapeAttr(t('card.preview'))}">👁</button>
     <button class="card-action-btn" data-action="edit" title="${escapeAttr(t('card.edit'))}">✏️</button>
     <button class="card-action-btn ${item.pinned ? 'pin-active' : ''}" data-action="pin" title="${escapeAttr(item.pinned ? t('card.unpin') : t('card.pin'))}">📌</button>
@@ -1994,6 +2038,7 @@ function setupDelegatedEvents() {
       else if (action === 'delete') handleDelete(id);
       else if (action === 'edit') openEditDialog(id);
       else if (action === 'template') openTemplateDialog(id);
+      else if (action === 'multiselect') toggleMultiSelect(id);
       else if (action === 'preview') openPreview(id);
       return;
     }
@@ -2049,6 +2094,7 @@ function bindMainEvents() {
   const btnClear = document.getElementById('btn-clear');
   if (btnClear) btnClear.addEventListener('click', handleClear);
   document.getElementById('btn-purge-pinned')?.addEventListener('click', handlePurgePinned);
+  document.getElementById('btn-paste-sequence')?.addEventListener('click', pasteSelectedSequence);
 
   const btnSettings = document.getElementById('btn-settings');
   if (btnSettings) btnSettings.addEventListener('click', openSettings);
@@ -2421,6 +2467,13 @@ function setupKeyboardNav() {
       selectedId = targetId;
       document.querySelectorAll('.clip-card').forEach(c => c.classList.toggle('selected', Number(c.dataset.id) === targetId));
       openPreview(targetId);
+      return;
+    }
+
+    // L pastes the marked sequence in history order, even across tabs/filters.
+    if ((e.key === 'l' || e.key === 'L') && !isInteractive && !e.repeat) {
+      e.preventDefault();
+      pasteSelectedSequence();
       return;
     }
 
