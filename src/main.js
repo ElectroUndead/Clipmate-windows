@@ -114,6 +114,7 @@ const I18N = {
     'settings.theme.dark': 'Тёмная',
     'settings.theme.light': 'Светлая',
     'settings.language': 'Язык интерфейса',
+    'settings.uiScale': 'Масштаб интерфейса',
     'settings.group.general': 'Общие',
     'settings.autostart': 'Запуск при входе в Windows',
     'settings.showStatusBar': 'Показывать строку состояния',
@@ -298,6 +299,7 @@ const I18N = {
     'settings.theme.dark': 'Dark',
     'settings.theme.light': 'Light',
     'settings.language': 'Interface language',
+    'settings.uiScale': 'Interface scale',
     'settings.group.general': 'General',
     'settings.autostart': 'Start with Windows',
     'settings.showStatusBar': 'Show status bar',
@@ -461,6 +463,13 @@ function applyLanguage() {
   if (menuCopy) menuCopy.textContent = t('context.copyImage');
 }
 
+function applyUiScale() {
+  const scale = Number(settings.uiScale) || 1;
+  // WebView2 (Chromium) scales the whole layout, including fixed overlays.
+  // The Rust side grows/shrinks the window by the same factor on save.
+  document.documentElement.style.zoom = scale === 1 ? '' : String(scale);
+}
+
 function hideImageContextMenu() {
   document.getElementById('image-context-menu')?.classList.remove('visible');
 }
@@ -538,6 +547,7 @@ function ensureImageContextMenu() {
 
 const DEFAULT_SETTINGS = {
   language: 'ru',
+  uiScale: 1,
   layout: 'bottom',
   monitorIndex: null,
   maxItems: 200,
@@ -768,6 +778,9 @@ function normalizeSettings(raw) {
   const merged = { ...DEFAULT_SETTINGS, ...(raw || {}) };
   if (merged.language !== 'ru' && merged.language !== 'en') merged.language = 'ru';
   if (merged.theme !== 'light') merged.theme = 'dark';
+  const uiScale = Number(merged.uiScale ?? merged.ui_scale);
+  merged.uiScale = [0.9, 1, 1.1, 1.25, 1.5].includes(uiScale) ? uiScale : 1;
+  delete merged.ui_scale;
   if (merged.monitorIndex === null || merged.monitorIndex === undefined || merged.monitorIndex === '') {
     merged.monitorIndex = null;
   } else {
@@ -870,6 +883,7 @@ async function init() {
     settings = normalizeSettings(s);
     appVersion = settings.version || '';
     applyLanguage();
+    applyUiScale();
     document.documentElement.setAttribute('data-theme', settings.theme || 'dark');
   } catch (e) {
     console.error('Init failed:', e);
@@ -886,6 +900,7 @@ async function init() {
       settings = normalizeSettings(s);
       appVersion = settings.version || appVersion;
       applyLanguage();
+      applyUiScale();
       document.documentElement.setAttribute('data-theme', settings.theme);
       render();
     }
@@ -1424,6 +1439,7 @@ async function handleSaveSettings() {
     settingsError = '';
     document.documentElement.setAttribute('data-theme', settings.theme);
     applyLanguage();
+    applyUiScale();
     showSettings = false;
     render();
     focusMainView();
@@ -2158,6 +2174,16 @@ function renderSettings() {
               <option value="en" ${settings.language === 'en' ? 'selected' : ''}>English</option>
             </select>
           </div>
+          <div class="settings-row">
+            <span class="settings-label">${t('settings.uiScale')}</span>
+            <select class="settings-select" id="setting-ui-scale">
+              <option value="0.9" ${Number(settings.uiScale) === 0.9 ? 'selected' : ''}>90%</option>
+              <option value="1" ${Number(settings.uiScale) === 1 ? 'selected' : ''}>100%</option>
+              <option value="1.1" ${Number(settings.uiScale) === 1.1 ? 'selected' : ''}>110%</option>
+              <option value="1.25" ${Number(settings.uiScale) === 1.25 ? 'selected' : ''}>125%</option>
+              <option value="1.5" ${Number(settings.uiScale) === 1.5 ? 'selected' : ''}>150%</option>
+            </select>
+          </div>
         </div>
 
         <div class="settings-group">
@@ -2586,6 +2612,7 @@ function closeSettings() {
     }
     document.documentElement.setAttribute('data-theme', settings.theme);
     applyLanguage();
+    applyUiScale();
     settingsSnapshot = null;
   }
   settingsLanguageSnapshot = settings.language;
@@ -3037,6 +3064,11 @@ function bindSettingsEvents() {
     settings.language = e.target.value === 'en' ? 'en' : 'ru';
     applyLanguage();
     render();
+  });
+
+  document.getElementById('setting-ui-scale')?.addEventListener('change', (e) => {
+    settings.uiScale = Number(e.target.value) || 1;
+    applyUiScale();
   });
 
   document.getElementById('setting-autostart')?.addEventListener('click', (e) => {

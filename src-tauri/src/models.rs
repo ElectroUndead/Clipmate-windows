@@ -86,6 +86,9 @@ pub struct AppSettings {
     /// Не закрывать окно при потере фокуса и держать его поверх других.
     #[serde(default = "default_true", alias = "pin_window")]
     pub pin_window: bool,
+    /// Масштаб интерфейса: 1.0 = 100%, 1.25 = 125%. Окно масштабируется вместе с ним.
+    #[serde(default = "default_ui_scale", alias = "ui_scale")]
+    pub ui_scale: f64,
     /// Куда сохранять новые скриншоты. None = стандартная папка приложения.
     #[serde(default, alias = "screenshots_dir")]
     pub screenshots_dir: Option<String>,
@@ -97,6 +100,10 @@ fn default_language() -> String {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_ui_scale() -> f64 {
+    1.0
 }
 
 fn default_sequence_shortcut() -> String {
@@ -167,6 +174,7 @@ impl Default for AppSettings {
             mask_pii: true,
             capture_enabled: true,
             pin_window: true,
+            ui_scale: default_ui_scale(),
             screenshots_dir: None,
         }
     }
@@ -786,5 +794,6 @@ mod tests {
         }"#;
         let settings: AppSettings = serde_json::from_str(json).unwrap();
         assert!(settings.monitor_index.is_none());
+        assert_eq!(settings.ui_scale, 1.0);
     }
 }

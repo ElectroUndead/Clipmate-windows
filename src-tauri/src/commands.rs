@@ -58,14 +58,14 @@ pub(crate) fn selected_work_area(app: &AppHandle) -> (i32, i32, i32, i32) {
 
 /// Размещает окно на выбранном мониторе с учётом текущего макета.
 pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
-    let is_right = if let Some(state) = app.try_state::<AppState>() {
+    let (is_right, ui_scale) = if let Some(state) = app.try_state::<AppState>() {
         if let Ok(settings) = state.settings.lock() {
-            settings.layout == "right"
+            (settings.layout == "right", settings.ui_scale.clamp(0.75, 2.0))
         } else {
-            false
+            (false, 1.0)
         }
     } else {
-        false
+        (false, 1.0)
     };
 
     let (work_left, work_top, work_right, work_bottom) = selected_work_area(app);
@@ -73,14 +73,14 @@ pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
     let work_h = work_bottom - work_top;
 
     let (w, h, x, y) = if is_right {
-        let w = 360;
+        let w = (360.0 * ui_scale).round() as i32;
         let h = work_h;
         let x = work_right - w;
         let y = work_top;
         (w, h, x, y)
     } else {
         let w = work_w;
-        let h = 320;
+        let h = (320.0 * ui_scale).round() as i32;
         let x = work_left;
         let y = work_bottom - h;
         (w, h, x, y)
@@ -325,21 +325,10 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
         }
     }
 
-    // 布局变化时重新定位窗口
+    // Макет или масштаб могли измениться — пересчитываем размер и позицию.
     if let Some(window) = app.get_webview_window("main") {
         if window.is_visible().unwrap_or(false) {
-            let (work_left, work_top, work_right, work_bottom) = selected_work_area(&app);
-            let state_inner = app.state::<AppState>();
-            let is_right = state_inner.settings.lock().unwrap().layout == "right";
-            let work_w = work_right - work_left;
-            let work_h = work_bottom - work_top;
-            let (w, h, x, y) = if is_right {
-                (360, work_h, work_right - 360, work_top)
-            } else {
-                (work_w, 320, work_left, work_bottom - 320)
-            };
-            let _ = window.set_size(tauri::LogicalSize::new(w as f64, h as f64));
-            let _ = window.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
+            position_window(&window, &app);
         }
     }
 
