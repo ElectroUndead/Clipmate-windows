@@ -77,6 +77,7 @@ const I18N = {
     'settings.autostart': 'Запуск при входе в Windows',
     'settings.showStatusBar': 'Показывать строку состояния',
     'settings.maskPii': 'Маскировать телефоны и e-mail',
+    'settings.incognito': 'Не записывать новые копирования',
     'settings.maxItems': 'Максимум записей',
     'settings.group.storage': 'Хранилище',
     'settings.maxStorage': 'Лимит для изображений',
@@ -199,6 +200,7 @@ const I18N = {
     'settings.autostart': 'Start with Windows',
     'settings.showStatusBar': 'Show status bar',
     'settings.maskPii': 'Mask phones and e-mails',
+    'settings.incognito': 'Do not record new copies',
     'settings.maxItems': 'Maximum items',
     'settings.group.storage': 'Storage',
     'settings.maxStorage': 'Image storage limit',
@@ -1487,6 +1489,10 @@ function renderSettings() {
             <div class="toggle ${settings.maskPii ? 'active' : ''}" id="setting-maskpii"></div>
           </div>
           <div class="settings-row">
+            <span class="settings-label">${t('settings.incognito')}</span>
+            <div class="toggle ${!settings.captureEnabled ? 'active' : ''}" id="setting-capture"></div>
+          </div>
+          <div class="settings-row">
             <span class="settings-label">${t('settings.maxItems')}</span>
             <select class="settings-select" id="setting-maxitems">
               <option value="100" ${settings.maxItems === 100 ? 'selected' : ''}>100</option>
@@ -2050,6 +2056,11 @@ function bindSettingsEvents() {
     settings.maskPii = !settings.maskPii;
     e.currentTarget.classList.toggle('active');
     render();
+  });
+
+  document.getElementById('setting-capture')?.addEventListener('click', (e) => {
+    settings.captureEnabled = !settings.captureEnabled;
+    e.currentTarget.classList.toggle('active');
   });
 
   document.getElementById('recorder-toggle')?.addEventListener('click', () => startRecording('toggle'));

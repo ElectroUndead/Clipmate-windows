@@ -768,6 +768,16 @@ fn start_clipboard_watcher(app: AppHandle) {
             };
             last_seq = Some(seq);
 
+            // Incognito mode: advance the sequence marker so a later opt-in
+            // does not replay clips copied while capture was disabled.
+            let capture_enabled = app.try_state::<AppState>()
+                .and_then(|s| s.settings.lock().ok())
+                .map(|s| s.capture_enabled)
+                .unwrap_or(true);
+            if !capture_enabled {
+                continue;
+            }
+
             // 检查文字（注意：不能用 continue 跳过图片检查）
             let mut text_processed = false;
             match clipboard.get_text() {
