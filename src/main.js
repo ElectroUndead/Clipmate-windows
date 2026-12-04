@@ -27,6 +27,7 @@ const I18N = {
 
     'status.records': '{n} {word}',
     'status.select': 'выбор',
+    'status.slots': 'закреплённые',
     'status.paste': 'вставить',
     'status.close': 'закрыть',
 
@@ -150,6 +151,7 @@ const I18N = {
 
     'status.records': '{n} {word}',
     'status.select': 'select',
+    'status.slots': 'pinned',
     'status.paste': 'paste',
     'status.close': 'close',
 
@@ -727,6 +729,15 @@ function itemNote(item) {
   return typeof item.note === 'string' ? item.note : '';
 }
 
+function pinnedItems() {
+  return history.filter(i => i.pinned).slice(0, 9);
+}
+
+function pinnedSlot(item) {
+  const index = pinnedItems().findIndex(p => p.id === item.id);
+  return index < 0 ? null : index + 1;
+}
+
 function getAllTags() {
   const seen = new Set();
   const tags = [];
@@ -1169,6 +1180,7 @@ function render() {
             <span><span class="kbd">${isRight ? '↑ ↓' : '← →'}</span> ${t('status.select')}</span>
             <span><span class="kbd">Enter</span> ${t('status.paste')}</span>
             <span><span class="kbd">Esc</span> ${t('status.close')}</span>
+            <span><span class="kbd">1–9</span> ${t('status.slots')}</span>
           </div>
           <span class="version-badge">v${appVersion}</span>
         </div>
@@ -1216,6 +1228,7 @@ function cardSignature(item) {
     itemTags(item).join('\u001f'),
     itemNote(item),
     revealedPiiIds.has(item.id),
+    pinnedSlot(item),
     text.length,
     text.slice(0, 120),
   ].join('\u001e'));
@@ -1370,6 +1383,7 @@ function renderBottomCard(item) {
   const isImage = content.type === 'image';
   const cachedSrc = isImage ? getCachedThumb(item.id) : '';
   const hasMeta = itemTags(item).length > 0 || itemNote(item);
+  const slot = pinnedSlot(item);
 
   return `
     <div class="clip-card bottom-card ${isSelected ? 'selected' : ''}" data-id="${item.id}">
@@ -1385,6 +1399,7 @@ function renderBottomCard(item) {
       </div>
       ${renderItemMeta(item)}
       <div class="card-footer">
+        ${slot ? `<span class="slot-badge" title="${escapeAttr(t('status.slots'))}">${slot}</span>` : ''}
         <span class="card-time">${formatTime(item.time)}</span>
         <span class="card-type-badge ${type}">${typeLabel(item)}</span>
         <div class="card-actions">${cardActionButtons(item)}</div>
@@ -1399,6 +1414,7 @@ function renderRightCard(item) {
   const content = item.content;
   const isImage = content.type === 'image';
   const cachedSrc = isImage ? getCachedThumb(item.id) : '';
+  const slot = pinnedSlot(item);
 
   return `
     <div class="clip-card right-card ${isSelected ? 'selected' : ''}" data-id="${item.id}">
@@ -1415,6 +1431,7 @@ function renderRightCard(item) {
         </div>
       </div>
       <div class="right-card-meta">
+        ${slot ? `<span class="slot-badge" title="${escapeAttr(t('status.slots'))}">${slot}</span>` : ''}
         <span class="card-time">${formatTime(item.time)}</span>
         <div class="right-card-actions">
           ${cardActionButtons(item)}
@@ -2157,6 +2174,17 @@ function setupKeyboardNav() {
       e.preventDefault();
       openSettings();
       return;
+    }
+
+    // Digits 1-9 paste the corresponding pinned clip from anywhere in the app.
+    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const item = pinnedItems()[Number(e.key) - 1];
+      if (item) {
+        e.preventDefault();
+        selectedId = item.id;
+        handlePaste(item.id);
+        return;
+      }
     }
 
     const items = getDisplayItems();
