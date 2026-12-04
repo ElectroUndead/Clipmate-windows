@@ -45,10 +45,9 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **E-mail masking** — addresses are hidden in previews; the eye button reveals the value on a single card. Phone numbers and passwords are left visible.
 - **Incognito mode** — the “Do not record new copies” switch pauses clipboard capture.
 - **Copy without closing** — the copy button on a card and `Ctrl + right-click` on a card or input field copy the value while the panel stays visible.
-- **The window does not hide itself** — by default the panel stays above other windows when it loses focus and closes only on purpose: `Esc`, from the tray or with the global shortcut. Disable it with the “Keep open when focus is lost” switch in settings.
-- **Sequence paste** — `Ctrl + left-click`, the ☑️ button on a card, or the “Select all” button at the top mark clips; paste them with the 📑 button, the `L` key or the global shortcut in history order. Repeat `Ctrl + click`, click ☑️ again or click “Select all” again to clear the selection. Selected cards can also be dragged straight into a target field.
+- **The window does not hide itself** — by default the panel stays above other windows when it loses focus and closes only on purpose: the X button in the header, `Esc`, from the tray or with the global shortcut. Disable it with the “Keep open when focus is lost” switch in settings.
+- **Sequence paste** — `Ctrl + left-click`, the ☑️ button on a card, or the “Select all” button at the top mark clips; paste them with the `L` key or the global shortcut in history order. Repeat `Ctrl + click`, click ☑️ again or click “Select all” again to clear the selection. Selected cards can also be dragged straight into a target field.
 - **Screenshots folder** — a custom path can be set in preferences; otherwise images are stored in the application data folder.
-- **End-of-shift purge** — a separate action deletes all pinned clips along with their images.
 - **Full-size dialogs** — “Note and tags” and the template fill-in dialog expand the window without an inner scrollbar; copying from the preview shows a “Copied” toast.
 - **Image context menu** — a single “Copy image” action.
 - **Storage** — images are separate PNG files with thumbnails; the defaults are 200 clips, a 7-day lifetime, a 200 MB image cap and orphan-file cleanup.

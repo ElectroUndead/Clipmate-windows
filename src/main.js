@@ -22,6 +22,7 @@ const I18N = {
     'action.clearHistory': 'Очистить историю',
     'action.purgePinned': 'Удалить закреплённые (конец смены)',
     'action.settings': 'Настройки',
+    'action.close': 'Закрыть ClipMate',
 
     'empty.noResults': 'Ничего не найдено',
     'empty.noHistory': 'В буфере обмена пока пусто',
@@ -204,6 +205,7 @@ const I18N = {
     'action.clearHistory': 'Clear history',
     'action.purgePinned': 'Delete pinned clips (end of shift)',
     'action.settings': 'Settings',
+    'action.close': 'Close ClipMate',
 
     'empty.noResults': 'No matches',
     'empty.noHistory': 'Nothing in the clipboard yet',
@@ -1682,10 +1684,9 @@ function render() {
         </div>
         <div class="top-actions">
           <button class="top-action-btn" id="btn-select-all" title="${escapeAttr(t(items.length > 0 && items.every(i => multiSelected.has(i.id)) ? 'action.clearSelection' : 'action.selectAll'))}">${icon('checkSquare')}</button>
-          <button class="top-action-btn" id="btn-paste-sequence" title="${escapeAttr(t('action.pasteSequence'))}">${icon('layers')}</button>
-          <button class="top-action-btn" id="btn-purge-pinned" title="${escapeAttr(t('action.purgePinned'))}">${icon('broom')}</button>
           <button class="top-action-btn" id="btn-clear" title="${escapeAttr(t('action.clearHistory'))}">${icon('trash')}</button>
           <button class="top-action-btn" id="btn-settings" title="${escapeAttr(t('action.settings'))}">${icon('settings')}</button>
+          <button class="top-action-btn top-action-close" id="btn-close" title="${escapeAttr(t('action.close'))}">${icon('close')}</button>
         </div>
       </div>
 
@@ -2674,9 +2675,8 @@ function bindMainEvents() {
 
   const btnClear = document.getElementById('btn-clear');
   if (btnClear) btnClear.addEventListener('click', handleClear);
-  document.getElementById('btn-purge-pinned')?.addEventListener('click', handlePurgePinned);
   document.getElementById('btn-select-all')?.addEventListener('click', toggleSelectAll);
-  document.getElementById('btn-paste-sequence')?.addEventListener('click', pasteSelectedSequence);
+  document.getElementById('btn-close')?.addEventListener('click', handleHideWindow);
 
   const btnSettings = document.getElementById('btn-settings');
   if (btnSettings) btnSettings.addEventListener('click', openSettings);
