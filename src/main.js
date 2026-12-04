@@ -16,6 +16,7 @@ const I18N = {
     'tab.text': 'Текст',
     'tab.link': 'Ссылки',
     'tab.image': 'Фото',
+    'filters.type': 'Тип заметки',
 
     'search.placeholder': 'Поиск: tag:, note:, type: text/link/image…',
     'search.clear': 'Очистить поиск',
@@ -199,6 +200,7 @@ const I18N = {
     'tab.text': 'Text',
     'tab.link': 'Links',
     'tab.image': 'Images',
+    'filters.type': 'Clip type',
 
     'search.placeholder': 'Search: tag:, note:, type: text/link/image…',
     'search.clear': 'Clear search',
@@ -407,6 +409,8 @@ const ICON_PATHS = {
   pencil: '<path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10z"/><path d="m14 6 4 4"/>',
   pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m4 17 5-5 4 4 3-3 4 4"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20l1.1-1.1"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/>',
   gift: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12"/><path d="M12 9S9 4 6.5 5.5 9 9 12 9zM12 9s3-5 5.5-3.5S15 9 12 9z"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
 };
@@ -1702,12 +1706,12 @@ function render() {
   const clientCount = new Set(history.map(clientGroup)).size;
 
   const tabs = [
-    { id: 'all', label: t('tab.all'), count: history.length },
-    { id: 'pinned', label: t('tab.pinned'), count: pinned },
-    { id: 'client', label: t('tab.client'), count: clientCount },
-    { id: 'text', label: t('tab.text'), count: textCount },
-    { id: 'link', label: t('tab.link'), count: linkCount },
-    { id: 'image', label: t('tab.image'), count: imageCount },
+    { id: 'all', label: t('tab.all'), count: history.length, icon: 'clipboard' },
+    { id: 'pinned', label: t('tab.pinned'), count: pinned, icon: 'pin' },
+    { id: 'client', label: t('tab.client'), count: clientCount, icon: 'users' },
+    { id: 'text', label: t('tab.text'), count: textCount, icon: 'note' },
+    { id: 'link', label: t('tab.link'), count: linkCount, icon: 'link' },
+    { id: 'image', label: t('tab.image'), count: imageCount, icon: 'image' },
   ];
 
   if (showSettings) {
@@ -1733,19 +1737,20 @@ function render() {
           <input class="search-input" type="text" placeholder="${escapeAttr(t('search.placeholder'))}" value="${escapeAttr(searchText)}" />
           ${searchText ? `<button class="search-clear" title="${escapeAttr(t('search.clear'))}">${icon('close')}</button>` : ''}
         </div>
-        <div class="tab-bar">
-          ${tabs.map(tab => `
-            <div class="tab-item ${activeTab === tab.id ? 'active' : ''}" data-tab="${tab.id}">
-              ${tab.label}<span class="tab-count">${tab.count}</span>
-            </div>
-          `).join('')}
-        </div>
         <div class="top-actions">
           <button class="top-action-btn" id="btn-select-all" title="${escapeAttr(t(items.length > 0 && items.every(i => multiSelected.has(i.id)) ? 'action.clearSelection' : 'action.selectAll'))}">${icon('checkSquare')}</button>
           <button class="top-action-btn" id="btn-clear" title="${escapeAttr(t('action.clearHistory'))}">${icon('trash')}</button>
           <button class="top-action-btn" id="btn-settings" title="${escapeAttr(t('action.settings'))}">${icon('settings')}</button>
           <button class="top-action-btn top-action-close" id="btn-close" title="${escapeAttr(t('action.close'))}">${icon('close')}</button>
         </div>
+      </div>
+
+      <div class="type-filter-bar" role="toolbar" aria-label="${escapeAttr(t('filters.type'))}">
+        ${tabs.map(tab => `
+          <button class="type-filter-btn ${activeTab === tab.id ? 'active' : ''}" data-tab="${tab.id}" type="button" title="${escapeAttr(tab.label)}" aria-label="${escapeAttr(tab.label)}" aria-pressed="${activeTab === tab.id}">
+            ${icon(tab.icon)}<span class="type-filter-count">${tab.count}</span>
+          </button>
+        `).join('')}
       </div>
 
       ${allTags.length > 0 ? renderTagFilterBar(allTags) : ''}
@@ -2796,7 +2801,7 @@ function bindMainEvents() {
     clearBtn.addEventListener('click', () => { searchText = ''; render(); });
   }
 
-  document.querySelectorAll('.tab-item').forEach(el => {
+  document.querySelectorAll('.type-filter-btn').forEach(el => {
     el.addEventListener('click', () => { activeTab = el.dataset.tab; render(); });
   });
 
