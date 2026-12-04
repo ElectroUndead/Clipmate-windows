@@ -579,6 +579,9 @@ let dialogWindowExpanded = false;
 let revealedPiiIds = new Set();
 let templateDialog = null; // { id, text, fields: [] }
 let multiSelected = new Set();
+let dragSourceId = null;
+let dragSelectionSnapshot = null;
+let dragInternalDrop = false;
 
 // Пока открыт предпросмотр, окно разворачивается почти на весь экран:
 // иначе в нижней панели высотой 280 px ничего не разглядеть.
@@ -1065,6 +1068,15 @@ function toggleMultiSelect(id) {
   else multiSelected.add(id);
   syncKeepOpen();
   render();
+}
+
+function addToMultiSelect(id) {
+  // Used while dragging across cards: a full render() would destroy the drag.
+  if (multiSelected.has(id)) return;
+  multiSelected.add(id);
+  const card = document.querySelector(`.clip-card[data-id="${id}"]`);
+  const item = history.find(i => i.id === id);
+  if (card && item) updateCardChrome(card, item);
 }
 
 function getSequenceText(ids) {
@@ -2511,6 +2523,8 @@ function setupDelegatedEvents() {
 
   // Dragging a card out puts its text (or the whole selected sequence) into
   // the OS drag payload so it can be dropped straight into a text field.
+  // Dragging across other cards inside the panel instead adds them to the
+  // sequence; a drop outside the app leaves the previous selection untouched.
   app.addEventListener('dragstart', (e) => {
     const source = e.target.closest?.('.clip-card');
     if (!source || e.target.closest?.('.card-action-btn')) {
@@ -2523,6 +2537,9 @@ function setupDelegatedEvents() {
     if (!text) { e.preventDefault(); return; }
     const dt = e.dataTransfer;
     if (!dt) return;
+    dragSourceId = id;
+    dragSelectionSnapshot = new Set(multiSelected);
+    dragInternalDrop = false;
     dt.setData('text/plain', text);
     dt.setData('text/unicode', text);
     dt.effectAllowed = 'copy';
@@ -2530,8 +2547,38 @@ function setupDelegatedEvents() {
     invoke('set_keep_open', { enabled: true }).catch((err) => console.error(err));
   });
 
+  const onDragOverCard = (e) => {
+    if (dragSourceId === null) return;
+    e.preventDefault();
+    const card = e.target.closest?.('.clip-card');
+    if (!card) return;
+    const id = Number(card.dataset.id);
+    if (Number.isNaN(id) || id === dragSourceId) return;
+    addToMultiSelect(dragSourceId);
+    addToMultiSelect(id);
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  };
+
+  app.addEventListener('dragenter', onDragOverCard);
+  app.addEventListener('dragover', onDragOverCard);
+
+  app.addEventListener('drop', (e) => {
+    if (dragSourceId === null) return;
+    e.preventDefault();
+    dragInternalDrop = true;
+    addToMultiSelect(dragSourceId);
+  });
+
   app.addEventListener('dragend', (e) => {
     e.target.closest?.('.clip-card')?.classList.remove('drag-source');
+    if (dragInternalDrop) {
+      render();
+    } else if (dragSelectionSnapshot) {
+      multiSelected = new Set(dragSelectionSnapshot);
+    }
+    dragSourceId = null;
+    dragSelectionSnapshot = null;
+    dragInternalDrop = false;
     syncKeepOpen();
   });
 
