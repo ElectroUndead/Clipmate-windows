@@ -127,6 +127,8 @@ const I18N = {
     'settings.save': 'Сохранить и применить',
 
     'edit.title': 'Заметка и теги',
+    'edit.content': 'Текст',
+    'edit.url': 'Ссылка',
     'edit.note': 'Заметка',
     'edit.notePlaceholder': 'Добавьте описание или комментарий…',
     'edit.tags': 'Теги',
@@ -272,6 +274,8 @@ const I18N = {
     'settings.save': 'Save and apply',
 
     'edit.title': 'Note and tags',
+    'edit.content': 'Content',
+    'edit.url': 'URL',
     'edit.note': 'Note',
     'edit.notePlaceholder': 'Add a description or comment…',
     'edit.tags': 'Tags',
@@ -1115,6 +1119,7 @@ function openEditDialog(id) {
     id,
     tags: [...itemTags(item)],
     note: itemNote(item),
+    content: item.content.type === 'text' ? item.content.content : '',
     tagInput: '',
   };
   render();
@@ -1164,6 +1169,7 @@ async function saveEditDialog() {
       itemId: dialog.id,
       tags,
       note: dialog.note.trim(),
+      content: dialog.content.trim(),
     }));
     editDialog = null;
     render();
@@ -1843,6 +1849,12 @@ function renderEditDialog() {
             <span class="edit-summary-text">${escapeHtml(getContentPreview(item))}</span>
           </div>
 
+          ${item.content.type === 'text' ? `
+          <div class="edit-field">
+            <label class="edit-label" for="edit-content">${t(getContentType(item) === 'link' ? 'edit.url' : 'edit.content')}</label>
+            <textarea id="edit-content" class="edit-textarea" placeholder="${escapeAttr(t('edit.notePlaceholder'))}">${escapeHtml(editDialog.content)}</textarea>
+          </div>
+          ` : ''}
           <div class="edit-field">
             <label class="edit-label" for="edit-note">${t('edit.note')}</label>
             <textarea id="edit-note" class="edit-textarea" placeholder="${escapeAttr(t('edit.notePlaceholder'))}">${escapeHtml(editDialog.note)}</textarea>
@@ -2220,6 +2232,10 @@ function bindEditEvents() {
   const note = document.getElementById('edit-note');
   if (note) {
     note.addEventListener('input', (e) => { editDialog.note = e.target.value; });
+  }
+  const content = document.getElementById('edit-content');
+  if (content) {
+    content.addEventListener('input', (e) => { editDialog.content = e.target.value; });
   }
 
   const tagInput = document.getElementById('edit-tag-input');

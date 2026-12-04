@@ -199,6 +199,7 @@ pub fn update_item(
     item_id: i64,
     tags: Option<Vec<String>>,
     note: Option<String>,
+    content: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Vec<ClipItem>, String> {
     let mut history = state.history.lock().map_err(|e| e.to_string())?;
@@ -228,6 +229,15 @@ pub fn update_item(
     if let Some(note) = note {
         let trimmed = note.trim();
         item.note = if trimmed.is_empty() { None } else { Some(trimmed.to_string()) };
+    }
+
+    if let Some(content) = content {
+        let trimmed = content.trim();
+        if !trimmed.is_empty() {
+            if let ClipContent::Text { content: old } = &mut item.content {
+                *old = trimmed.to_string();
+            }
+        }
     }
 
     save_history(&history);
