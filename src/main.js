@@ -351,6 +351,7 @@ function exitPreviewWindow() {
   invoke('set_preview_window', { enabled: false }).catch((e) => console.error(e));
 }
 let settingsLanguageSnapshot = 'ru';
+let settingsSnapshot = null;
 let settingsError = '';
 let historyRefreshTimer = null;
 let historyRefreshRunning = false;
@@ -832,6 +833,7 @@ async function handleSkipUpdate(version) {
 async function handleSaveSettings() {
   try {
     await invoke('save_settings_cmd', { newSettings: settings });
+    settingsSnapshot = null;
     settingsLanguageSnapshot = settings.language;
     settingsError = '';
     document.documentElement.setAttribute('data-theme', settings.theme);
@@ -997,6 +999,22 @@ function eventToAccelerator(e) {
     else parts.push(mainKey);
   }
   return parts.join('+');
+}
+
+function normalizeAccelerator(acc) {
+  if (!acc) return '';
+  return acc.split('+').map((part) => {
+    const key = part.trim();
+    if (/^ctrl$/i.test(key)) return 'Ctrl';
+    if (/^alt$/i.test(key)) return 'Alt';
+    if (/^shift$/i.test(key)) return 'Shift';
+    if (/^(meta|super|win)$/i.test(key)) return 'Super';
+    return key.length === 1 ? key.toUpperCase() : key;
+  }).sort().join('+');
+}
+
+function matchesAccelerator(e, acc) {
+  return normalizeAccelerator(acc) === normalizeAccelerator(eventToAccelerator(e));
 }
 
 function acceleratorToDisplay(acc) {
@@ -1681,6 +1699,7 @@ function openSettings() {
   editDialog = null;
   exitPreviewWindow();
   previewState = null;
+  settingsSnapshot = { ...settings };
   settingsLanguageSnapshot = settings.language;
   settingsError = '';
   showSettings = true;
@@ -1688,10 +1707,17 @@ function openSettings() {
 }
 
 function closeSettings() {
-  if (settings.language !== settingsLanguageSnapshot) {
-    settings.language = settingsLanguageSnapshot;
+  if (settingsSnapshot) {
+    const autostartChanged = settings.autoStart !== settingsSnapshot.autoStart;
+    settings = { ...settingsSnapshot };
+    if (autostartChanged) {
+      invoke('set_autostart', { enable: settings.autoStart }).catch(err => console.error('autostart error:', err));
+    }
+    document.documentElement.setAttribute('data-theme', settings.theme);
     applyLanguage();
+    settingsSnapshot = null;
   }
+  settingsLanguageSnapshot = settings.language;
   settingsError = '';
   showSettings = false;
   render();
@@ -2048,13 +2074,13 @@ function setupKeyboardNav() {
     const tagName = target?.tagName;
     if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target?.isContentEditable) return;
 
-    // In-app shortcuts: Ctrl+, or Ctrl+Shift+S opens settings
+    // In-app shortcuts: Ctrl+, always works; the second one is user-configurable.
     if (e.ctrlKey && e.key === ',') {
       e.preventDefault();
       openSettings();
       return;
     }
-    if (e.ctrlKey && e.shiftKey && (e.key === 'S' || e.key === 's')) {
+    if (settings.settingsShortcut && matchesAccelerator(e, settings.settingsShortcut)) {
       e.preventDefault();
       openSettings();
       return;
