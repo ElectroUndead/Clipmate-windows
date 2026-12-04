@@ -517,6 +517,23 @@ html, body {
   pointer-events: auto;
 }
 
+/* A clip marked for the paste sequence keeps its checkbox visible, so the
+   selection stays obvious even when the pointer moves to another card. */
+.clip-card.multi-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.clip-card.multi-selected .card-actions,
+.clip-card.multi-selected .right-card-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.clip-card.multi-selected:not(:hover):not(:focus-within) .card-action-btn:not([data-action="multiselect"]) {
+  display: none;
+}
+
 .card-action-btn {
   background: rgba(18, 18, 22, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.22);
