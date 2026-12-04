@@ -38,6 +38,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
 
     // 保存新设置
     let max_items = new_settings.max_items;
+    let max_storage_mb = new_settings.max_storage_mb;
     {
         let mut settings = state.settings.lock().map_err(|e| e.to_string())?;
         *settings = new_settings.clone();
@@ -58,6 +59,8 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
                 }
             }
             save_history(&history);
+            let keep_ids: Vec<i64> = history.iter().map(|i| i.id).collect();
+            cleanup_old_images(&keep_ids, max_storage_mb);
             log_msg(&format!("Изменение настроек: история обрезана до {} записей", history.len()));
             // 通知前端刷新
             let _ = app.emit("history-updated", ());
@@ -102,6 +105,13 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
                     }
                 }
             });
+            // Keep the saved setting in sync with the shortcut actually
+            // registered; otherwise the UI keeps showing a dead combination.
+            if let Ok(mut settings) = state.settings.lock() {
+                settings.toggle_shortcut = "Ctrl+Shift+V".to_string();
+                save_settings(&settings);
+            }
+            let _ = app.emit("settings-updated", ());
         } else {
             log_msg(&format!("Новая горячая клавиша зарегистрирована: {}", new_shortcut));
         }
