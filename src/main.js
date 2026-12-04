@@ -2371,7 +2371,7 @@ function renderPreviewDialog() {
   const tags = itemTags(item);
 
   return `
-    <div class="modal-overlay preview-overlay" id="preview-overlay">
+    <div class="modal-overlay preview-overlay${settings.layout === 'right' ? ' preview-right' : ''}" id="preview-overlay">
       <div class="modal-dialog preview-dialog${isImage ? ' image-mode' : ''}"${previewOffset.x || previewOffset.y ? ` style="transform: translate(${previewOffset.x}px, ${previewOffset.y}px)"` : ''}>
         <div class="modal-header">
           <span class="modal-title">${t('preview.title')}</span>

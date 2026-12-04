@@ -1733,6 +1733,19 @@ html, body {
   background: transparent;
   backdrop-filter: none;
 }
+
+/* When the panel lives on the right screen edge, keep the preview there too:
+   the operator is already looking right, so a right-docked card is easier to
+   read than a modal centered over the panel. */
+.preview-overlay.preview-right {
+  justify-content: flex-end;
+}
+
+.preview-overlay.preview-right .preview-dialog {
+  width: min(430px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  margin-right: 0;
+}
 .preview-dialog {
   width: min(560px, calc(100vw - 24px));
   max-width: calc(100vw - 24px);
