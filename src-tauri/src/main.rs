@@ -363,6 +363,7 @@ fn main() {
             commands::paste_item,
             commands::paste_text,
             commands::copy_item,
+            commands::copy_image,
             commands::get_image_url,
             commands::get_image_data_url,
             commands::get_thumbnail_data_url,

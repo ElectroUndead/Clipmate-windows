@@ -44,6 +44,7 @@ const I18N = {
     'card.reveal': 'Показать телефон и e-mail',
     'card.hideData': 'Скрыть телефон и e-mail',
     'card.template': 'Заполнить шаблон',
+    'context.copyImage': 'Копировать картинку',
     'card.multiSelect': 'Выделить для пакета',
     'card.multiSelected': 'Снять выделение',
     'action.pasteSequence': 'Вставить выделенные',
@@ -188,6 +189,7 @@ const I18N = {
     'card.reveal': 'Reveal phone and e-mail',
     'card.hideData': 'Hide phone and e-mail',
     'card.template': 'Fill template',
+    'context.copyImage': 'Copy image',
     'card.multiSelect': 'Add to sequence',
     'card.multiSelected': 'Remove from sequence',
     'action.pasteSequence': 'Paste selected clips',
@@ -345,6 +347,59 @@ function charsLabel(n) {
 function applyLanguage() {
   document.documentElement.lang = currentLang() === 'en' ? 'en' : 'ru';
   document.title = t('app.title');
+  const menuCopy = document.getElementById('image-menu-copy');
+  if (menuCopy) menuCopy.textContent = t('context.copyImage');
+}
+
+function hideImageContextMenu() {
+  document.getElementById('image-context-menu')?.classList.remove('visible');
+}
+
+function onImageContextMenu(e) {
+  const img = e.target.closest?.('img');
+  if (!img) return;
+  const card = img.closest('.clip-card[data-id]');
+  const id = card ? Number(card.dataset.id) : (previewState ? previewState.id : null);
+  if (!id) return;
+  // WebView2's native menu also offers "Copy image link" (a data: URL) and
+  // "Save image as..."; replace it with a single deliberate copy action.
+  e.preventDefault();
+  const menu = document.getElementById('image-context-menu');
+  if (!menu) return;
+  menu.dataset.itemId = String(id);
+  menu.classList.add('visible');
+  const x = Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 8);
+  const y = Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 8);
+  menu.style.left = `${Math.max(0, x)}px`;
+  menu.style.top = `${Math.max(0, y)}px`;
+}
+
+function ensureImageContextMenu() {
+  if (document.getElementById('image-context-menu')) return;
+  const menu = document.createElement('div');
+  menu.id = 'image-context-menu';
+  menu.className = 'image-context-menu';
+  menu.innerHTML = '<button id="image-menu-copy" type="button"></button>';
+  document.body.appendChild(menu);
+  menu.querySelector('button').addEventListener('click', async () => {
+    const id = Number(menu.dataset.itemId);
+    hideImageContextMenu();
+    if (!id) return;
+    try {
+      await invoke('copy_image', { itemId: id });
+      showToast(t('toast.copied'));
+    } catch (err) {
+      console.error(err);
+      showToast(t('toast.copyFailed'));
+    }
+  });
+  document.addEventListener('contextmenu', onImageContextMenu);
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#image-context-menu')) hideImageContextMenu();
+  });
+  window.addEventListener('blur', hideImageContextMenu);
+  window.addEventListener('resize', hideImageContextMenu);
+  applyLanguage();
 }
 
 // ─── Состояние ─────────────────────────────────────────────────
@@ -603,6 +658,7 @@ function syncOpenDialogs() {
 }
 
 async function init() {
+  ensureImageContextMenu();
   try {
     const [h, s] = await Promise.all([invoke('get_history'), invoke('get_settings')]);
     history = normalizeHistory(h);

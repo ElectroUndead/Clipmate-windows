@@ -364,6 +364,40 @@ pub fn copy_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Re
     Ok(())
 }
 
+/// Copy only the image bytes, without hiding the window — used by the
+/// right-click menu so the operator can keep browsing the history.
+#[tauri::command]
+pub fn copy_image(item_id: i64, state: State<'_, AppState>) -> Result<(), String> {
+    let history = state.history.lock().map_err(|e| e.to_string())?;
+    let item = history.iter().find(|i| i.id == item_id)
+        .ok_or("Элемент не найден")?
+        .clone();
+    drop(history);
+
+    let (path, _) = match &item.content {
+        ClipContent::Image { path, .. } => (path, ()),
+        _ => return Err("Это не изображение".into()),
+    };
+    let file_path = if path.starts_with("file:///") {
+        path.trim_start_matches("file:///").replace('/', "\\")
+    } else {
+        path.replace('\\', "/")
+    };
+    let data = fs::read(&file_path)
+        .map_err(|e| format!("Не удалось прочитать изображение: {} (путь={})", e, file_path))?;
+    let img = image::load_from_memory(&data)
+        .map_err(|e| format!("Не удалось декодировать изображение: {}", e))?;
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    clipboard.set_image(arboard::ImageData {
+        width: w as usize,
+        height: h as usize,
+        bytes: rgba.into_raw().into(),
+    }).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn get_image_data_url(item_id: i64) -> Result<String, String> {
     let dir = images_dir();
