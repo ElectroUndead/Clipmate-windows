@@ -1185,6 +1185,8 @@ async function handleSaveSettings() {
     document.documentElement.setAttribute('data-theme', settings.theme);
     applyLanguage();
     showSettings = false;
+    render();
+    focusMainView();
     showToast(t('toast.settingsSaved'));
   } catch (e) {
     console.error(e);
