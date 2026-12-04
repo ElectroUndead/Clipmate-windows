@@ -1725,15 +1725,41 @@ html, body {
 .edit-hint { font-size: 10px; color: var(--text-tertiary); margin-top: 6px; }
 
 /* ─── Предпросмотр записи ─────────────────────────────────────── */
-.preview-overlay { z-index: 2500; padding: 12px; }
-.preview-dialog { width: min(1000px, 94vw); max-width: 94vw; max-height: 94vh; }
-.preview-dialog.image-mode { width: min(2600px, 96vw); max-width: 96vw; height: 94vh; }
+/* The preview replaces the whole panel: an opaque surface avoids showing the
+   blurred clipboard behind it, so it reads as one modal instead of a dialog
+   floating over a second interface. */
+.preview-overlay {
+  z-index: 2500;
+  padding: 0;
+  background: #141416;
+  backdrop-filter: none;
+}
+.preview-dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  background: #141416;
+  backdrop-filter: none;
+  box-shadow: none;
+  animation: fadeIn 0.12s ease;
+}
+.preview-dialog.image-mode { width: 100vw; max-width: none; height: 100vh; }
 .preview-dialog.image-mode .preview-body {
   display: flex;
   flex-direction: column;
   padding: 10px 12px;
 }
-.preview-body { user-select: text; }
+.preview-body {
+  user-select: text;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+[data-theme="light"] .preview-overlay,
+[data-theme="light"] .preview-dialog { background: #f5f5f7; }
 
 .preview-text {
   font-size: 14px;
@@ -1766,7 +1792,7 @@ html, body {
 
 .preview-image {
   max-width: 100%;
-  max-height: calc(94vh - 170px);
+  max-height: calc(100vh - 150px);
   object-fit: contain;
   border-radius: 4px;
   display: block;
