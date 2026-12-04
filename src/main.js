@@ -454,9 +454,9 @@ function applyLanguage() {
 
 function applyUiScale() {
   const scale = Number(settings.uiScale) || 1;
-  // WebView2 (Chromium) scales the whole layout, including fixed overlays.
-  // The Rust side grows/shrinks the window by the same factor on save.
-  document.documentElement.style.zoom = scale === 1 ? '' : String(scale);
+  // Use the native WebView zoom so viewport units stay in sync with the
+  // resized window. CSS `zoom` double-scaled fixed overlays at 150%.
+  invoke('set_ui_scale', { scale }).catch((e) => console.error(e));
 }
 
 function hideImageContextMenu() {

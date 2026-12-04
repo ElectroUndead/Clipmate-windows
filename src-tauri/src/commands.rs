@@ -90,8 +90,19 @@ pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
         w, h, x, y, work_left, work_top, work_right, work_bottom,
         if is_right { "right" } else { "bottom" }));
 
+    let _ = window.set_zoom(ui_scale);
     let _ = window.set_size(tauri::LogicalSize::new(w as f64, h as f64));
     let _ = window.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
+}
+
+#[tauri::command]
+pub fn set_ui_scale(scale: f64, app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        window
+            .set_zoom(scale.clamp(0.75, 2.0))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// Remember which window had focus before ClipMate took it. Paste restores

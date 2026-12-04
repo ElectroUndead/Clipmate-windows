@@ -375,6 +375,7 @@ fn main() {
             commands::get_history,
             commands::get_settings,
             commands::list_monitors,
+            commands::set_ui_scale,
             commands::pick_screenshots_folder,
             commands::save_settings_cmd,
             commands::delete_item,
