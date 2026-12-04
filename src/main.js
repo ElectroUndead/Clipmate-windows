@@ -508,7 +508,10 @@ async function refreshHistory() {
     history = next;
     pruneImageCaches(next.map(item => item.id));
     syncOpenDialogs();
-    if (changed) render();
+    // A full render() rebuilds every overlay, dropping the caret in the note
+    // editor and the focused button in dialogs. Overlays re-render on close,
+    // so defer the list update until then.
+    if (changed && !editDialog && !previewState && !showSettings && !confirmDialog) render();
   } catch (e) {
     console.error('History refresh failed:', e);
   } finally {
@@ -779,6 +782,7 @@ async function handleDelete(itemId) {
     invalidateImageCaches(itemId);
     pruneImageCaches(history.map(item => item.id));
     syncOpenDialogs();
+    if (selectedId === itemId) selectedId = null;
     render();
   } catch (e) { console.error(e); }
 }
@@ -794,6 +798,7 @@ async function handleClear() {
         pruneImageCaches(history.map(item => item.id));
         editDialog = null;
         previewState = null;
+        selectedId = null;
         render();
         showToast(t('toast.cleared'));
       } catch (e) { console.error(e); }
@@ -1999,9 +2004,10 @@ function setupKeyboardNav() {
   document.addEventListener('keydown', (e) => {
     // Модальные окна перехватывают ESC
     if (previewState) {
-      // Пробел открывает превью, он же его и закрывает. Повторы удержания
-      // игнорируем, иначе зажатая клавиша мигает окном туда-обратно.
-      if (e.key === ' ' && !e.repeat) {
+      // Пробел открывает превью, он же его и закрывает. Не перехватываем его
+      // у сфокусированной кнопки — иначе Space не активирует её.
+      const focusedButton = !!document.activeElement?.closest?.('button, a');
+      if (e.key === ' ' && !e.repeat && !focusedButton) {
         e.preventDefault();
         closePreview();
         return;
@@ -2056,6 +2062,8 @@ function setupKeyboardNav() {
 
     const items = getDisplayItems();
     if (items.length === 0) return;
+    // A clip selected in another tab/filter must not be pasted or edited here.
+    const visibleSelectedId = items.some(i => i.id === selectedId) ? selectedId : null;
 
     const isPrev = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
     const isNext = e.key === 'ArrowDown' || e.key === 'ArrowRight';
@@ -2089,7 +2097,7 @@ function setupKeyboardNav() {
     // Space opens preview for the clip under the cursor, else for the selected one
     if (e.key === ' ' && !isInteractive && !e.repeat) {
       const hovered = items.some(i => i.id === hoveredCardId) ? hoveredCardId : null;
-      const targetId = hovered ?? selectedId;
+      const targetId = hovered ?? visibleSelectedId;
       if (!targetId) return;
       e.preventDefault();
       selectedId = targetId;
@@ -2099,15 +2107,15 @@ function setupKeyboardNav() {
     }
 
     // E edits tags and note for the selected item
-    if ((e.key === 'e' || e.key === 'E') && selectedId && !isInteractive) {
+    if ((e.key === 'e' || e.key === 'E') && visibleSelectedId && !isInteractive) {
       e.preventDefault();
-      openEditDialog(selectedId);
+      openEditDialog(visibleSelectedId);
       return;
     }
 
-    if (e.key === 'Enter' && selectedId && !isInteractive) {
+    if (e.key === 'Enter' && visibleSelectedId && !isInteractive) {
       e.preventDefault();
-      handlePaste(selectedId);
+      handlePaste(visibleSelectedId);
       return;
     }
   });
