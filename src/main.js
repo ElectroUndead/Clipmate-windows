@@ -134,6 +134,18 @@ const I18N = {
     'settings.settingsShortcutDesc': 'Внутри приложения',
     'settings.sequenceShortcut': 'Пакетная вставка',
     'settings.sequenceShortcutDesc': 'Глобальная горячая клавиша',
+    'settings.group.appKeys': 'Клавиши в приложении',
+    'settings.secondaryShortcut': 'Второй вызов настроек',
+    'settings.pasteKey': 'Вставить запись',
+    'settings.previewKey': 'Предпросмотр',
+    'settings.editKey': 'Заметка и теги',
+    'settings.sequenceLocalKey': 'Вставить пакет',
+    'settings.closeKey': 'Закрыть панель',
+    'settings.prevKeys': 'Предыдущая карточка',
+    'settings.nextKeys': 'Следующая карточка',
+    'settings.slotKeys': 'Слоты закреплённых',
+    'settings.keyDesc': 'Клавиша или сочетание',
+    'settings.keysDesc': 'Список клавиш через запятую',
     'settings.recording': 'Нажмите сочетание…',
     'settings.shortcutUnset': 'Не задано',
     'settings.about': 'О программе',
@@ -301,6 +313,18 @@ const I18N = {
     'settings.settingsShortcutDesc': 'In-app shortcut',
     'settings.sequenceShortcut': 'Paste selected clips',
     'settings.sequenceShortcutDesc': 'Global shortcut',
+    'settings.group.appKeys': 'In-app keys',
+    'settings.secondaryShortcut': 'Second settings shortcut',
+    'settings.pasteKey': 'Paste clip',
+    'settings.previewKey': 'Preview',
+    'settings.editKey': 'Note and tags',
+    'settings.sequenceLocalKey': 'Paste sequence',
+    'settings.closeKey': 'Close panel',
+    'settings.prevKeys': 'Previous card',
+    'settings.nextKeys': 'Next card',
+    'settings.slotKeys': 'Pinned slots',
+    'settings.keyDesc': 'Key or shortcut',
+    'settings.keysDesc': 'Comma-separated keys',
     'settings.recording': 'Press a key combination…',
     'settings.shortcutUnset': 'Not set',
     'settings.about': 'About',
@@ -511,6 +535,15 @@ const DEFAULT_SETTINGS = {
   toggleShortcut: 'Ctrl+Shift+V',
   settingsShortcut: 'Ctrl+Shift+S',
   sequenceShortcut: 'Ctrl+Shift+B',
+  secondarySettingsShortcut: 'Ctrl+,',
+  pasteKey: 'Enter',
+  previewKey: 'Space',
+  editKey: 'E',
+  sequenceLocalKey: 'L',
+  closeKey: 'Escape',
+  prevKeys: 'ArrowUp,ArrowLeft',
+  nextKeys: 'ArrowDown,ArrowRight',
+  slotKeys: '1,2,3,4,5,6,7,8,9',
   skipUpdateVersion: null,
   maxStorageMb: 200,
   maskPii: true,
@@ -533,7 +566,7 @@ let toastTimer = null;
 let updateInfo = null;
 let checkingUpdate = false;
 let appVersion = '';
-let recordingTarget = null; // 'toggle' | 'settings' | 'sequence' | null
+let recordingTarget = null; // 'toggle' | 'settings' | 'sequence' | 'settings-alt' | 'paste' | 'preview' | 'edit' | 'sequence-local' | 'close' | null
 let recordingKeys = '';
 let confirmDialog = null; // { message, okText, onConfirm, onCancel }
 let storageInfo = null; // { totalSizeMb, imageCount }
@@ -736,6 +769,24 @@ function normalizeSettings(raw) {
     ? sequenceShortcut.trim()
     : DEFAULT_SETTINGS.sequenceShortcut;
   delete merged.sequence_shortcut;
+  const keyFields = [
+    ['secondarySettingsShortcut', 'secondary_settings_shortcut'],
+    ['pasteKey', 'paste_key'],
+    ['previewKey', 'preview_key'],
+    ['editKey', 'edit_key'],
+    ['sequenceLocalKey', 'sequence_local_key'],
+    ['closeKey', 'close_key'],
+    ['prevKeys', 'prev_keys'],
+    ['nextKeys', 'next_keys'],
+    ['slotKeys', 'slot_keys'],
+  ];
+  for (const [name, alias] of keyFields) {
+    const value = merged[name] ?? merged[alias];
+    merged[name] = typeof value === 'string' && value.trim()
+      ? value.trim()
+      : DEFAULT_SETTINGS[name];
+    delete merged[alias];
+  }
   return merged;
 }
 
@@ -1449,6 +1500,20 @@ function closePreview() {
 
 // ─── Запись горячих клавиш ─────────────────────────────────────
 
+// Use the physical key code for letters and digits so a Cyrillic layout does
+// not turn "P" into "р" and silently break a recorded binding.
+function acceleratorKeyFromEvent(e) {
+  const code = e.code || '';
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3).toUpperCase();
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (e.key === ' ') return 'Space';
+  if (e.key === ',') return ',';
+  if (['Enter', 'Escape', 'Tab', 'Backspace', 'Delete', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) return e.key;
+  if (/^Arrow/.test(e.key)) return e.key;
+  if (['Control', 'Alt', 'Meta', 'Shift'].includes(e.key)) return null;
+  return e.key.length === 1 ? e.key.toUpperCase() : e.key;
+}
+
 function eventToAccelerator(e) {
   const parts = [];
   if (e.ctrlKey) parts.push('Ctrl');
@@ -1456,11 +1521,8 @@ function eventToAccelerator(e) {
   if (e.metaKey) parts.push('Super');
   if (e.shiftKey) parts.push('Shift');
 
-  const mainKey = ['Control', 'Alt', 'Meta', 'Shift'].includes(e.key) ? null : e.key;
-  if (mainKey) {
-    if (mainKey.length === 1) parts.push(mainKey.toUpperCase());
-    else parts.push(mainKey);
-  }
+  const mainKey = acceleratorKeyFromEvent(e);
+  if (mainKey) parts.push(mainKey);
   return parts.join('+');
 }
 
@@ -1485,6 +1547,26 @@ function acceleratorToDisplay(acc) {
   return acc.replace(/Ctrl/g, '⌃ Ctrl').replace(/Alt/g, '⌥ Alt').replace(/Shift/g, '⇧ Shift').replace(/Super/g, '⊞ Win').replace(/\+/g, ' + ');
 }
 
+// In-app action keys are stored as simple names (Enter, Space, E, L, arrows).
+// Lists such as prevKeys use commas, so match against any entry.
+function keyMatches(e, value) {
+  if (!value) return false;
+  const eventKey = acceleratorKeyFromEvent(e);
+  if (!eventKey) return false;
+  return String(value).split(',').map(part => part.trim()).filter(Boolean)
+    .some(key => (key === ' ' ? 'Space' : key).toLowerCase() === eventKey.toLowerCase());
+}
+
+function keyList(value) {
+  return String(value || '').split(',').map(part => part.trim()).filter(Boolean);
+}
+
+function keyDisplay(key) {
+  const named = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Escape: 'Esc' };
+  const trimmed = String(key || '').trim();
+  return named[trimmed] || acceleratorToDisplay(trimmed);
+}
+
 function startRecording(target) {
   recordingTarget = target;
   recordingKeys = '';
@@ -1498,6 +1580,12 @@ function render() {
   const app = document.getElementById('app');
   const isRight = settings.layout === 'right';
   const layoutClass = isRight ? 'right-layout' : 'bottom-layout';
+  const prevHint = keyDisplay(keyList(settings.prevKeys)[0]);
+  const nextHint = keyDisplay(keyList(settings.nextKeys)[0]);
+  const slots = keyList(settings.slotKeys);
+  const slotHint = slots.length >= 2 && slots[0] === '1' && slots[slots.length - 1] === '9'
+    ? '1–9'
+    : `${slots[0] || '1'}…${slots[slots.length - 1] || '9'}`;
   const allTags = getAllTags();
   const allFolders = getAllFolders();
 
@@ -1593,11 +1681,11 @@ function render() {
         <div class="status-bar">
           <span>${recordsLabel(history.length)}</span>
           <div class="shortcut-hint">
-            <span><span class="kbd">${isRight ? '↑ ↓' : '← →'}</span> ${t('status.select')}</span>
-            <span><span class="kbd">Enter</span> ${t('status.paste')}</span>
-            <span><span class="kbd">Esc</span> ${t('status.close')}</span>
-            <span><span class="kbd">1–9</span> ${t('status.slots')}</span>
-            <span><span class="kbd">L</span> / <span class="kbd">${escapeHtml(acceleratorToDisplay(settings.sequenceShortcut))}</span> ${t('status.sequence')}</span>
+            <span><span class="kbd">${escapeHtml(prevHint)} ${escapeHtml(nextHint)}</span> ${t('status.select')}</span>
+            <span><span class="kbd">${escapeHtml(keyDisplay(settings.pasteKey))}</span> ${t('status.paste')}</span>
+            <span><span class="kbd">${escapeHtml(keyDisplay(settings.closeKey))}</span> ${t('status.close')}</span>
+            <span><span class="kbd">${escapeHtml(slotHint)}</span> ${t('status.slots')}</span>
+            <span><span class="kbd">${escapeHtml(keyDisplay(settings.sequenceLocalKey))}</span> / <span class="kbd">${escapeHtml(acceleratorToDisplay(settings.sequenceShortcut))}</span> ${t('status.sequence')}</span>
             <span><span class="kbd">Ctrl+click</span> ${t('status.ctrlClick')}</span>
           </div>
           <span class="version-badge">v${appVersion}</span>
@@ -2062,6 +2150,42 @@ function renderSettings() {
               ${recordingTarget === 'sequence' ? (recordingKeys || t('settings.recording')) : acceleratorToDisplay(settings.sequenceShortcut)}
             </button>
           </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title">${t('settings.group.appKeys')}</div>
+          ${[
+            ['secondarySettingsShortcut', 'settings.secondaryShortcut', 'settings-alt'],
+            ['pasteKey', 'settings.pasteKey', 'paste'],
+            ['previewKey', 'settings.previewKey', 'preview'],
+            ['editKey', 'settings.editKey', 'edit'],
+            ['sequenceLocalKey', 'settings.sequenceLocalKey', 'sequence-local'],
+            ['closeKey', 'settings.closeKey', 'close'],
+          ].map(([field, labelKey, target]) => `
+            <div class="shortcut-row">
+              <div class="shortcut-info">
+                <span class="settings-label">${t(labelKey)}</span>
+                <span class="shortcut-desc">${t('settings.keyDesc')}</span>
+              </div>
+              <button class="shortcut-recorder ${recordingTarget === target ? 'recording' : ''}" id="recorder-${target}">
+                ${recordingTarget === target ? (recordingKeys || t('settings.recording')) : keyDisplay(settings[field])}
+              </button>
+            </div>
+          `).join('')}
+          ${[
+            ['prevKeys', 'settings.prevKeys', 'setting-prev-keys'],
+            ['nextKeys', 'settings.nextKeys', 'setting-next-keys'],
+            ['slotKeys', 'settings.slotKeys', 'setting-slot-keys'],
+          ].map(([field, labelKey, id]) => `
+            <div class="settings-row screenshots-dir-row">
+              <span class="settings-label">${t(labelKey)}</span>
+              <div class="screenshots-dir-controls">
+                <input class="settings-input" id="${id}" type="text" spellcheck="false"
+                       value="${escapeAttr(settings[field])}"
+                       placeholder="${escapeAttr(t('settings.keysDesc'))}" />
+              </div>
+            </div>
+          `).join('')}
         </div>
 
         <div class="about-section">
@@ -2773,6 +2897,19 @@ function bindSettingsEvents() {
   document.getElementById('recorder-toggle')?.addEventListener('click', () => startRecording('toggle'));
   document.getElementById('recorder-settings')?.addEventListener('click', () => startRecording('settings'));
   document.getElementById('recorder-sequence')?.addEventListener('click', () => startRecording('sequence'));
+  for (const target of ['settings-alt', 'paste', 'preview', 'edit', 'sequence-local', 'close']) {
+    document.getElementById(`recorder-${target}`)?.addEventListener('click', () => startRecording(target));
+  }
+  const keyInputs = [
+    ['setting-prev-keys', 'prevKeys'],
+    ['setting-next-keys', 'nextKeys'],
+    ['setting-slot-keys', 'slotKeys'],
+  ];
+  for (const [id, field] of keyInputs) {
+    document.getElementById(id)?.addEventListener('input', (e) => {
+      settings[field] = e.target.value;
+    });
+  }
 
   if (recordingTarget) {
     const handler = (e) => {
@@ -2792,9 +2929,19 @@ function bindSettingsEvents() {
       recordingKeys = acceleratorToDisplay(acc);
 
       if (!['Control', 'Alt', 'Meta', 'Shift'].includes(e.key)) {
-        if (recordingTarget === 'toggle') settings.toggleShortcut = acc;
-        else if (recordingTarget === 'settings') settings.settingsShortcut = acc;
-        else if (recordingTarget === 'sequence') settings.sequenceShortcut = acc;
+        const recorderFields = {
+          toggle: 'toggleShortcut',
+          settings: 'settingsShortcut',
+          sequence: 'sequenceShortcut',
+          'settings-alt': 'secondarySettingsShortcut',
+          paste: 'pasteKey',
+          preview: 'previewKey',
+          edit: 'editKey',
+          'sequence-local': 'sequenceLocalKey',
+          close: 'closeKey',
+        };
+        const field = recorderFields[recordingTarget];
+        if (field) settings[field] = acc;
         recordingTarget = null;
         recordingKeys = '';
       }
@@ -2810,12 +2957,20 @@ function bindSettingsEvents() {
 
 function setupKeyboardNav() {
   document.addEventListener('keydown', (e) => {
+    const target = e.target;
+    const tagName = target?.tagName;
+    const isTyping = tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target?.isContentEditable;
+    const noModifiers = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+    // Escape is always reserved for dialogs; a custom close key only works on
+    // the main panel and never fires while the operator is typing.
+    const customClose = !isTyping && keyMatches(e, settings.closeKey);
+
     // Модальные окна перехватывают ESC
     if (previewState) {
       // Пробел открывает превью, он же его и закрывает. Не перехватываем его
       // у сфокусированной кнопки — иначе Space не активирует её.
       const focusedButton = !!document.activeElement?.closest?.('button, a');
-      if (e.key === ' ' && !e.repeat && !focusedButton) {
+      if (noModifiers && keyMatches(e, settings.previewKey) && !e.repeat && !focusedButton) {
         e.preventDefault();
         closePreview();
         return;
@@ -2854,19 +3009,16 @@ function setupKeyboardNav() {
       return;
     }
 
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' || customClose) {
       handleHideWindow();
       return;
     }
 
     if (recordingTarget) return;
+    if (isTyping) return;
 
-    const target = e.target;
-    const tagName = target?.tagName;
-    if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target?.isContentEditable) return;
-
-    // In-app shortcuts: Ctrl+, always works; the second one is user-configurable.
-    if (e.ctrlKey && e.key === ',') {
+    // Both in-app settings shortcuts are user-configurable.
+    if (settings.secondarySettingsShortcut && matchesAccelerator(e, settings.secondarySettingsShortcut)) {
       e.preventDefault();
       openSettings();
       return;
@@ -2877,14 +3029,19 @@ function setupKeyboardNav() {
       return;
     }
 
-    // Digits 1-9 paste the corresponding pinned clip from anywhere in the app.
-    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
-      const item = pinnedItems()[Number(e.key) - 1];
-      if (item) {
-        e.preventDefault();
-        selectedId = item.id;
-        handlePaste(item.id);
-        return;
+    // Pinned slots use the configurable key list in order.
+    if (noModifiers) {
+      const eventKey = acceleratorKeyFromEvent(e);
+      const slotIndex = keyList(settings.slotKeys)
+        .findIndex(key => key.toLowerCase() === (eventKey || '').toLowerCase());
+      if (slotIndex >= 0) {
+        const item = pinnedItems()[slotIndex];
+        if (item) {
+          e.preventDefault();
+          selectedId = item.id;
+          handlePaste(item.id);
+          return;
+        }
       }
     }
 
@@ -2893,8 +3050,8 @@ function setupKeyboardNav() {
     // A clip selected in another tab/filter must not be pasted or edited here.
     const visibleSelectedId = items.some(i => i.id === selectedId) ? selectedId : null;
 
-    const isPrev = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
-    const isNext = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+    const isPrev = noModifiers && keyMatches(e, settings.prevKeys);
+    const isNext = noModifiers && keyMatches(e, settings.nextKeys);
     const isInteractive = !!target?.closest?.('button, a, [role="button"]');
 
     const selectByOffset = (offset) => {
@@ -2922,8 +3079,8 @@ function setupKeyboardNav() {
       return;
     }
 
-    // Space opens preview for the clip under the cursor, else for the selected one
-    if (e.key === ' ' && !isInteractive && !e.repeat) {
+    // Preview opens for the clip under the cursor, else for the selected one.
+    if (noModifiers && keyMatches(e, settings.previewKey) && !isInteractive && !e.repeat) {
       const hovered = items.some(i => i.id === hoveredCardId) ? hoveredCardId : null;
       const targetId = hovered ?? visibleSelectedId;
       if (!targetId) return;
@@ -2934,21 +3091,21 @@ function setupKeyboardNav() {
       return;
     }
 
-    // L pastes the marked sequence in history order, even across tabs/filters.
-    if ((e.key === 'l' || e.key === 'L') && !isInteractive && !e.repeat) {
+    // The marked sequence pastes in history order, even across tabs/filters.
+    if (noModifiers && keyMatches(e, settings.sequenceLocalKey) && !isInteractive && !e.repeat) {
       e.preventDefault();
       pasteSelectedSequence();
       return;
     }
 
-    // E edits tags and note for the selected item
-    if ((e.key === 'e' || e.key === 'E') && visibleSelectedId && !isInteractive) {
+    // Edit tags and note for the selected item.
+    if (noModifiers && keyMatches(e, settings.editKey) && visibleSelectedId && !isInteractive) {
       e.preventDefault();
       openEditDialog(visibleSelectedId);
       return;
     }
 
-    if (e.key === 'Enter' && visibleSelectedId && !isInteractive) {
+    if (noModifiers && keyMatches(e, settings.pasteKey) && visibleSelectedId && !isInteractive) {
       e.preventDefault();
       handlePaste(visibleSelectedId);
       return;

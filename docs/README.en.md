@@ -61,17 +61,17 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 | `Ctrl + Shift + V` | Show or hide the panel (global, customizable) |
 | `Ctrl + Shift + S` | Open settings from inside the app (customizable) |
 | `Ctrl + Shift + B` | Paste the marked sequence (global, customizable) |
-| `Ctrl + ,` | Open settings (fixed) |
-| `1`–`9` | Paste the pinned clip in that slot |
-| `←` `↑` / `→` `↓` | Move the selection (direction follows the layout) |
-| `Enter` or double-click | Paste the selected clip |
-| `Space` | Open the clip preview |
-| `E` | Open the “Note and tags” dialog |
+| `Ctrl + ,` | Open settings (second shortcut, customizable) |
+| `1`–`9` | Paste the pinned clip in that slot (slot list customizable) |
+| `←` `↑` / `→` `↓` | Move the selection (direction follows the layout, keys customizable) |
+| `Enter` or double-click | Paste the selected clip (key customizable) |
+| `Space` | Open the clip preview (key customizable) |
+| `E` | Open the “Note and tags” dialog (key customizable) |
 | `Ctrl + left-click` / ☑️ / 📑 | Add a clip to the sequence |
-| `L` | Paste the marked sequence |
-| `Esc` | Close the panel |
+| `L` | Paste the marked sequence (key customizable) |
+| `Esc` | Close the panel (key customizable; Esc always works in dialogs) |
 
-All three global shortcuts — show/hide the panel, open settings and paste the sequence — can be reassigned in the Shortcuts section of settings. The status bar shows hints for the main actions.
+Every shortcut can be reassigned in settings: the three global hotkeys live in the Shortcuts section, and all other action keys and key lists live in the In-app keys section. The status bar shows the current values.
 
 ## Project structure
 

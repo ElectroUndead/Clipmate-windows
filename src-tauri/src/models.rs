@@ -52,6 +52,24 @@ pub struct AppSettings {
     pub settings_shortcut: String, // "Ctrl+Shift+S"
     #[serde(default = "default_sequence_shortcut", alias = "sequence_shortcut")]
     pub sequence_shortcut: String, // "Ctrl+Shift+B"
+    #[serde(default = "default_secondary_settings_shortcut", alias = "secondary_settings_shortcut")]
+    pub secondary_settings_shortcut: String, // "Ctrl+,"
+    #[serde(default = "default_paste_key", alias = "paste_key")]
+    pub paste_key: String, // "Enter"
+    #[serde(default = "default_preview_key", alias = "preview_key")]
+    pub preview_key: String, // "Space"
+    #[serde(default = "default_edit_key", alias = "edit_key")]
+    pub edit_key: String, // "E"
+    #[serde(default = "default_sequence_local_key", alias = "sequence_local_key")]
+    pub sequence_local_key: String, // "L"
+    #[serde(default = "default_close_key", alias = "close_key")]
+    pub close_key: String, // "Escape"
+    #[serde(default = "default_prev_keys", alias = "prev_keys")]
+    pub prev_keys: String, // "ArrowUp,ArrowLeft"
+    #[serde(default = "default_next_keys", alias = "next_keys")]
+    pub next_keys: String, // "ArrowDown,ArrowRight"
+    #[serde(default = "default_slot_keys", alias = "slot_keys")]
+    pub slot_keys: String, // "1,2,3,4,5,6,7,8,9"
     #[serde(alias = "skip_update_version")]
     pub skip_update_version: Option<String>,
     #[serde(alias = "max_storage_mb")]
@@ -82,6 +100,42 @@ fn default_sequence_shortcut() -> String {
     "Ctrl+Shift+B".to_string()
 }
 
+fn default_secondary_settings_shortcut() -> String {
+    "Ctrl+,".to_string()
+}
+
+fn default_paste_key() -> String {
+    "Enter".to_string()
+}
+
+fn default_preview_key() -> String {
+    "Space".to_string()
+}
+
+fn default_edit_key() -> String {
+    "E".to_string()
+}
+
+fn default_sequence_local_key() -> String {
+    "L".to_string()
+}
+
+fn default_close_key() -> String {
+    "Escape".to_string()
+}
+
+fn default_prev_keys() -> String {
+    "ArrowUp,ArrowLeft".to_string()
+}
+
+fn default_next_keys() -> String {
+    "ArrowDown,ArrowRight".to_string()
+}
+
+fn default_slot_keys() -> String {
+    "1,2,3,4,5,6,7,8,9".to_string()
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -94,6 +148,15 @@ impl Default for AppSettings {
             toggle_shortcut: "Ctrl+Shift+V".into(),
             settings_shortcut: "Ctrl+Shift+S".into(),
             sequence_shortcut: default_sequence_shortcut(),
+            secondary_settings_shortcut: default_secondary_settings_shortcut(),
+            paste_key: default_paste_key(),
+            preview_key: default_preview_key(),
+            edit_key: default_edit_key(),
+            sequence_local_key: default_sequence_local_key(),
+            close_key: default_close_key(),
+            prev_keys: default_prev_keys(),
+            next_keys: default_next_keys(),
+            slot_keys: default_slot_keys(),
             skip_update_version: None,
             max_storage_mb: 200,
             version: None,
@@ -632,6 +695,46 @@ mod tests {
         assert_eq!(changed.sequence_shortcut, "Ctrl+Alt+K");
         let json = serde_json::to_string(&changed).unwrap();
         assert!(json.contains("\"sequenceShortcut\":\"Ctrl+Alt+K\""));
+    }
+
+    #[test]
+    fn app_keys_defaults_and_roundtrip() {
+        let mut value = serde_json::to_value(AppSettings::default()).unwrap();
+        let obj = value.as_object_mut().unwrap();
+        for key in [
+            "secondarySettingsShortcut",
+            "pasteKey",
+            "previewKey",
+            "editKey",
+            "sequenceLocalKey",
+            "closeKey",
+            "prevKeys",
+            "nextKeys",
+            "slotKeys",
+        ] {
+            obj.remove(key);
+        }
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(settings.secondary_settings_shortcut, "Ctrl+,");
+        assert_eq!(settings.paste_key, "Enter");
+        assert_eq!(settings.preview_key, "Space");
+        assert_eq!(settings.edit_key, "E");
+        assert_eq!(settings.sequence_local_key, "L");
+        assert_eq!(settings.close_key, "Escape");
+        assert_eq!(settings.prev_keys, "ArrowUp,ArrowLeft");
+        assert_eq!(settings.next_keys, "ArrowDown,ArrowRight");
+        assert_eq!(settings.slot_keys, "1,2,3,4,5,6,7,8,9");
+
+        let mut value = serde_json::to_value(AppSettings::default()).unwrap();
+        let obj = value.as_object_mut().unwrap();
+        obj.insert("pasteKey".into(), serde_json::Value::String("P".into()));
+        obj.insert("slotKeys".into(), serde_json::Value::String("7,8,9".into()));
+        let changed: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(changed.paste_key, "P");
+        assert_eq!(changed.slot_keys, "7,8,9");
+        let json = serde_json::to_string(&changed).unwrap();
+        assert!(json.contains("\"pasteKey\":\"P\""));
+        assert!(json.contains("\"slotKeys\":\"7,8,9\""));
     }
 
     #[test]
