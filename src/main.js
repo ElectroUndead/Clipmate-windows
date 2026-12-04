@@ -583,29 +583,19 @@ let confirmDialog = null; // { message, okText, onConfirm, onCancel }
 let storageInfo = null; // { totalSizeMb, imageCount }
 let editDialog = null; // { id, tags: [], note, content, tagInput, folder, focusFolder }
 let previewState = null; // { id, imageSrc, loading, error }
+let previewOffset = { x: 0, y: 0 };
 let monitorList = []; // список мониторов для настроек
-let previewWindowExpanded = false;
 let dialogWindowExpanded = false;
 let templateDialog = null; // { id, text, fields: [] }
 let multiSelected = new Set();
 let dragSelect = null; // { startId, startX, startY, base, additive, wasSelected, moved, active }
 let suppressCardClickUntil = 0;
 
-// Пока открыт предпросмотр, окно разворачивается почти на весь экран:
-// иначе в нижней панели высотой 280 px ничего не разглядеть.
-function enterPreviewWindow() {
-  if (previewWindowExpanded) return;
-  previewWindowExpanded = true;
-  invoke('set_preview_window', { enabled: true }).catch((e) => {
-    console.error(e);
-    previewWindowExpanded = false;
-  });
-}
-
+// Предпросмотр теперь живёт внутри обычной панели: разворачивать всё окно
+// больше не нужно, иначе вокруг маленькой модалки остаётся чёрный экран.
 function exitPreviewWindow() {
-  if (!previewWindowExpanded) return;
-  previewWindowExpanded = false;
-  invoke('set_preview_window', { enabled: false }).catch((e) => console.error(e));
+  // Оставлено no-op для старых путей закрытия, которые раньше
+  // восстанавливали размер развёрнутого окна.
 }
 
 // Формы (заметка/теги, шаблон) открываются в развёрнутом окне:
@@ -1525,13 +1515,13 @@ function openPreview(id) {
   editDialog = null;
   const isImage = item.content.type === 'image';
   const cached = isImage ? fullImageCache.get(id) : null;
+  previewOffset = { x: 0, y: 0 };
   previewState = {
     id,
     imageSrc: cached || null,
     loading: isImage && !cached,
     error: null,
   };
-  enterPreviewWindow();
   render();
   if (isImage && !cached) loadPreviewImage(id);
 }
@@ -2382,7 +2372,7 @@ function renderPreviewDialog() {
 
   return `
     <div class="modal-overlay preview-overlay" id="preview-overlay">
-      <div class="modal-dialog preview-dialog${isImage ? ' image-mode' : ''}">
+      <div class="modal-dialog preview-dialog${isImage ? ' image-mode' : ''}"${previewOffset.x || previewOffset.y ? ` style="transform: translate(${previewOffset.x}px, ${previewOffset.y}px)"` : ''}>
         <div class="modal-header">
           <span class="modal-title">${t('preview.title')}</span>
           <span class="card-type-badge ${getContentType(item)}">${typeLabel(item)}</span>
@@ -2892,6 +2882,40 @@ function bindPreviewEvents() {
   const close = () => closePreview();
   document.getElementById('preview-close')?.addEventListener('click', close);
   document.getElementById('preview-close-header')?.addEventListener('click', close);
+
+  // Drag the floating preview by its header. Buttons inside the header keep
+  // their normal click behavior, and the modal stays inside the panel.
+  const dialog = document.querySelector('.preview-dialog');
+  const header = dialog?.querySelector('.modal-header');
+  if (dialog && header) {
+    header.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button, a, input, textarea, select')) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const originX = previewOffset.x;
+      const originY = previewOffset.y;
+      dialog.classList.add('dragging');
+
+      const onMove = (ev) => {
+        previewOffset = {
+          x: originX + ev.clientX - startX,
+          y: originY + ev.clientY - startY,
+        };
+        dialog.style.transform = `translate(${previewOffset.x}px, ${previewOffset.y}px)`;
+      };
+      const onEnd = () => {
+        dialog.classList.remove('dragging');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onEnd);
+        window.removeEventListener('pointercancel', onEnd);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onEnd);
+      window.addEventListener('pointercancel', onEnd);
+    });
+  }
 
   const overlay = document.getElementById('preview-overlay');
   if (overlay) {
