@@ -45,6 +45,9 @@ const I18N = {
     'card.hideData': 'Скрыть телефон и e-mail',
     'card.template': 'Заполнить шаблон',
 
+    'tab.client': 'Клиенты',
+    'client.ungrouped': 'Без клиента',
+
     'template.title': 'Шаблон: заполнить поля',
     'template.paste': 'Вставить',
     'template.cancel': 'Отмена',
@@ -180,6 +183,9 @@ const I18N = {
     'card.reveal': 'Reveal phone and e-mail',
     'card.hideData': 'Hide phone and e-mail',
     'card.template': 'Fill template',
+
+    'tab.client': 'Clients',
+    'client.ungrouped': 'No client',
 
     'template.title': 'Fill in the template',
     'template.paste': 'Paste',
@@ -777,6 +783,22 @@ function templateFields(text) {
   return fields;
 }
 
+function clientGroup(item) {
+  const tag = itemTags(item).find(t => /^client:\s*\S/i.test(t));
+  return tag ? tag.replace(/^client:\s*/i, '') : t('client.ungrouped');
+}
+
+function groupByClient(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const name = clientGroup(item);
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(item);
+  }
+  return [...groups.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0], currentLang() === 'en' ? 'en' : 'ru'));
+}
+
 function getAllTags() {
   const seen = new Set();
   const tags = [];
@@ -823,6 +845,7 @@ function getDisplayItems() {
   }
   switch (activeTab) {
     case 'pinned': return items.filter(i => i.pinned);
+    case 'client': return items;
     case 'text': return items.filter(i => i.content.type === 'text' && !isUrl(i.content.content));
     case 'link': return items.filter(i => i.content.type === 'text' && isUrl(i.content.content));
     case 'image': return items.filter(i => i.content.type === 'image');
@@ -1187,10 +1210,12 @@ function render() {
   const textCount = history.filter(i => i.content.type === 'text' && !isUrl(i.content.content)).length;
   const linkCount = history.filter(i => i.content.type === 'text' && isUrl(i.content.content)).length;
   const imageCount = history.filter(i => i.content.type === 'image').length;
+  const clientCount = new Set(history.map(clientGroup)).size;
 
   const tabs = [
     { id: 'all', label: t('tab.all'), count: history.length },
     { id: 'pinned', label: t('tab.pinned'), count: pinned },
+    { id: 'client', label: t('tab.client'), count: clientCount },
     { id: 'text', label: t('tab.text'), count: textCount },
     { id: 'link', label: t('tab.link'), count: linkCount },
     { id: 'image', label: t('tab.image'), count: imageCount },
@@ -1240,6 +1265,8 @@ function render() {
             <span class="empty-icon">📋</span>
             <span>${searchText || activeTag || activeTab !== 'all' ? t('empty.noResults') : t('empty.noHistory')}</span>
           </div>
+        ` : activeTab === 'client' ? `
+          <div class="${isRight ? 'right-scroll' : 'bottom-scroll'} client-groups"></div>
         ` : isRight ? `
           <div class="right-scroll"></div>
         ` : `
@@ -1277,7 +1304,8 @@ function render() {
     cardList = prevCardList;
   }
   if (cardList && items.length > 0) {
-    reconcileCardList(cardList, items, isRight);
+    if (activeTab === 'client') reconcileClientGroups(cardList, items, isRight);
+    else reconcileCardList(cardList, items, isRight);
   }
 
   bindMainEvents();
@@ -1375,6 +1403,34 @@ function reconcileCardList(container, items, isRight) {
     existing.delete(item.id);
   }
   for (const card of existing.values()) card.remove();
+}
+
+function reconcileClientGroups(container, items, isRight) {
+  const groups = groupByClient(items);
+  const existing = new Map();
+  for (const section of container.children) {
+    if (section.classList.contains('client-group')) existing.set(section.dataset.client, section);
+  }
+
+  // Keep group sections and their card nodes; only their order changes when a
+  // new client tag appears. Rebuilding them would repaint every thumbnail.
+  let next = container.firstChild;
+  for (const [name, groupItems] of groups) {
+    let section = existing.get(name);
+    if (!section) {
+      section = document.createElement('section');
+      section.className = 'client-group';
+      section.dataset.client = name;
+      section.innerHTML = '<h3 class="client-group-title"></h3><div class="client-group-list"></div>';
+    }
+    const title = section.querySelector('.client-group-title');
+    if (title && title.textContent !== name) title.textContent = name;
+    reconcileCardList(section.querySelector('.client-group-list'), groupItems, isRight);
+    existing.delete(name);
+    if (section === next) next = next.nextSibling;
+    else container.insertBefore(section, next);
+  }
+  for (const section of existing.values()) section.remove();
 }
 
 function restoreViewState(state) {

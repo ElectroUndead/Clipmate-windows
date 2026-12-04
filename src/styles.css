@@ -236,6 +236,20 @@ html, body {
 .right-scroll::-webkit-scrollbar-track { background: transparent; }
 .right-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
 
+/* 客户分组：底部模式横向，右侧模式纵向 */
+.client-groups { align-items: flex-start; }
+.client-group { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; min-width: 220px; }
+.client-group-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+}
+.client-group-list { display: flex; gap: 12px; align-items: flex-start; }
+.right-scroll.client-groups .client-group { width: 100%; }
+.right-scroll.client-groups .client-group-list { flex-direction: column; gap: 4px; }
+
 /* ─── 卡片 ────────────────────────────────────────────────── */
 .clip-card {
   cursor: pointer;
