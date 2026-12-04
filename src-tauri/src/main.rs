@@ -772,8 +772,7 @@ fn start_clipboard_watcher(app: AppHandle) {
             // Incognito mode: advance the sequence marker so a later opt-in
             // does not replay clips copied while capture was disabled.
             let capture_enabled = app.try_state::<AppState>()
-                .and_then(|s| s.settings.lock().ok())
-                .map(|s| s.capture_enabled)
+                .and_then(|s| s.settings.lock().ok().map(|guard| guard.capture_enabled))
                 .unwrap_or(true);
             if !capture_enabled {
                 continue;
