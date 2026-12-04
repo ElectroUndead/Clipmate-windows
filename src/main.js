@@ -2288,6 +2288,15 @@ function setupDelegatedEvents() {
       return;
     }
 
+    const folderChip = e.target.closest?.('.folder-filter-chip');
+    if (folderChip) {
+      e.stopPropagation();
+      const raw = folderChip.dataset.folderFilter || '';
+      activeFolder = raw ? decodeURIComponent(raw) : null;
+      render();
+      return;
+    }
+
     const actionBtn = e.target.closest?.('.card-action-btn');
     if (actionBtn) {
       e.stopPropagation();
@@ -2382,13 +2391,6 @@ function bindMainEvents() {
   });
 
   // Folder filters (combined with the active tag filter)
-  document.querySelectorAll('.folder-filter-chip').forEach(el => {
-    el.addEventListener('click', () => {
-      const raw = el.dataset.folderFilter || '';
-      activeFolder = raw ? decodeURIComponent(raw) : null;
-      render();
-    });
-  });
 
   // Horizontal wheel scrolling in bottom layout
   const bottomScroll = document.querySelector('.bottom-scroll');
