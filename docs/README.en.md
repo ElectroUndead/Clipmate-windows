@@ -50,7 +50,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **Image context menu** — a single “Copy image” action.
 - **Storage** — images are separate PNG files with thumbnails; the defaults are 200 clips, a 7-day lifetime, a 200 MB image cap and orphan-file cleanup.
 - **Background operation** — system tray icon, optional autostart, single instance and update checks.
-- **Installers** — ready-made NSIS and MSI packages.
+- **Installers and Portable** — ready-made NSIS and MSI packages, plus `ClipMate_*_portable.zip`: unpack it anywhere and run `clipmate.exe` without installing.
 
 ## Keyboard shortcuts
 
@@ -122,11 +122,17 @@ build.bat
 npx tauri build
 ```
 
-The NSIS and MSI packages are written to `src-tauri/target/release/bundle/`.
+The NSIS and MSI packages are written to `src-tauri/target/release/bundle/`. Build the portable ZIP with:
+
+```powershell
+.\build-portable.ps1
+```
+
+It appears next to the installers as `ClipMate_1.2.2_x64-portable.zip`.
 
 ## Data storage
 
-Everything lives under `%APPDATA%\clipmate\`:
+With a normal install, everything lives under `%APPDATA%\clipmate\`:
 
 | Path | Contents |
 |------|----------|
@@ -134,6 +140,8 @@ Everything lives under `%APPDATA%\clipmate\`:
 | `settings.json` | Layout, monitor, theme, language, limits and shortcuts |
 | `images/{id}.png`, `images/thumb_{id}.png` | Images and thumbnails |
 | `debug.log` | Rotating runtime log |
+
+In the Portable build, data lives in `clipmate-data\` next to `clipmate.exe`. The `portable.txt` file shipped in the ZIP enables this mode; to move history from an installed copy, copy the contents of `%APPDATA%\clipmate\` into `clipmate-data\`.
 
 ## License
 

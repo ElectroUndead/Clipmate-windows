@@ -109,6 +109,19 @@ pub struct AppState {
 // ─── 数据目录 ──────────────────────────────────────────────────
 
 pub fn data_dir() -> PathBuf {
+    // Portable builds keep their data next to the executable. The marker file
+    // is shipped only in the portable ZIP, never in the installers.
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            if parent.join("portable.txt").exists() {
+                let local = parent.join("clipmate-data");
+                if fs::create_dir_all(&local).is_ok() {
+                    return local;
+                }
+            }
+        }
+    }
+
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
     let dir = base.join("clipmate");
     fs::create_dir_all(&dir).ok();
