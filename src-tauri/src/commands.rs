@@ -251,6 +251,21 @@ pub fn clear_history(state: State<'_, AppState>) -> Result<Vec<ClipItem>, String
 }
 
 #[tauri::command]
+pub fn clear_pinned(state: State<'_, AppState>) -> Result<Vec<ClipItem>, String> {
+    let mut history = state.history.lock().map_err(|e| e.to_string())?;
+    let max_storage_mb = {
+        let settings = state.settings.lock().map_err(|e| e.to_string())?;
+        settings.max_storage_mb
+    };
+    // End-of-shift cleanup: only pinned clips are removed here.
+    history.retain(|item| !item.pinned);
+    let keep_ids: Vec<i64> = history.iter().map(|i| i.id).collect();
+    cleanup_old_images(&keep_ids, max_storage_mb);
+    save_history(&history);
+    Ok(history.clone())
+}
+
+#[tauri::command]
 pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let history = state.history.lock().map_err(|e| e.to_string())?;
     let item = history.iter().find(|i| i.id == item_id)

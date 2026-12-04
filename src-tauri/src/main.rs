@@ -359,6 +359,7 @@ fn main() {
             commands::pin_item,
             commands::update_item,
             commands::clear_history,
+            commands::clear_pinned,
             commands::paste_item,
             commands::paste_text,
             commands::copy_item,

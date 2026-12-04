@@ -20,6 +20,7 @@ const I18N = {
     'search.placeholder': 'Поиск: tag:, note:, type: text/link/image…',
     'search.clear': 'Очистить поиск',
     'action.clearHistory': 'Очистить историю',
+    'action.purgePinned': 'Удалить закреплённые (конец смены)',
     'action.settings': 'Настройки',
 
     'empty.noResults': 'Ничего не найдено',
@@ -67,6 +68,7 @@ const I18N = {
     'toast.saveFailed': 'Не удалось сохранить',
 
     'confirm.clear': 'Очистить всю историю, кроме закреплённых записей?',
+    'confirm.purgePinned': 'Удалить все закреплённые записи и их изображения?',
     'confirm.cancel': 'Отмена',
     'confirm.ok': 'Очистить',
 
@@ -154,6 +156,7 @@ const I18N = {
     'search.placeholder': 'Search: tag:, note:, type: text/link/image…',
     'search.clear': 'Clear search',
     'action.clearHistory': 'Clear history',
+    'action.purgePinned': 'Delete pinned clips (end of shift)',
     'action.settings': 'Settings',
 
     'empty.noResults': 'No matches',
@@ -201,6 +204,7 @@ const I18N = {
     'toast.saveFailed': 'Could not save',
 
     'confirm.clear': 'Clear all history except pinned items?',
+    'confirm.purgePinned': 'Delete all pinned clips and their images?',
     'confirm.cancel': 'Cancel',
     'confirm.ok': 'Clear',
 
@@ -913,6 +917,29 @@ async function handleClear() {
   render();
 }
 
+async function handlePurgePinned() {
+  confirmDialog = {
+    message: t('confirm.purgePinned'),
+    okText: t('confirm.ok'),
+    onConfirm: async () => {
+      confirmDialog = null;
+      try {
+        history = normalizeHistory(await invoke('clear_pinned'));
+        pruneImageCaches(history.map(item => item.id));
+        editDialog = null;
+        previewState = null;
+        templateDialog = null;
+        selectedId = null;
+        revealedPiiIds.clear();
+        render();
+        showToast(t('toast.cleared'));
+      } catch (e) { console.error(e); }
+    },
+    onCancel: () => { confirmDialog = null; render(); }
+  };
+  render();
+}
+
 async function handleCheckUpdate() {
   if (checkingUpdate) return;
   checkingUpdate = true;
@@ -1199,6 +1226,7 @@ function render() {
           `).join('')}
         </div>
         <div class="top-actions">
+          <button class="top-action-btn" id="btn-purge-pinned" title="${escapeAttr(t('action.purgePinned'))}">🧹</button>
           <button class="top-action-btn" id="btn-clear" title="${escapeAttr(t('action.clearHistory'))}">🗑️</button>
           <button class="top-action-btn" id="btn-settings" title="${escapeAttr(t('action.settings'))}">⚙️</button>
         </div>
@@ -1964,6 +1992,7 @@ function bindMainEvents() {
 
   const btnClear = document.getElementById('btn-clear');
   if (btnClear) btnClear.addEventListener('click', handleClear);
+  document.getElementById('btn-purge-pinned')?.addEventListener('click', handlePurgePinned);
 
   const btnSettings = document.getElementById('btn-settings');
   if (btnSettings) btnSettings.addEventListener('click', openSettings);
