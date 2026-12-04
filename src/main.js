@@ -18,7 +18,7 @@ const I18N = {
     'tab.image': 'Фото',
     'filters.type': 'Тип заметки',
 
-    'search.placeholder': 'Поиск: tag:, note:, type: text/link/image…',
+    'search.placeholder': 'Поиск: тег:, заметка:, тип: текст/ссылка/фото…',
     'search.clear': 'Очистить поиск',
     'action.clearHistory': 'Очистить историю',
     'action.purgePinned': 'Удалить закреплённые (конец смены)',
@@ -1204,16 +1204,22 @@ function getDisplayItems() {
     const raw = searchText.trim().toLowerCase();
     // Field prefixes keep support operators from typing a tag name into the
     // global search and getting unrelated clips back.
-    const scoped = /^(tag|note|type):(.+)$/.exec(raw);
+    const scoped = /^(tag|note|type|тег|заметка|тип):(.+)$/.exec(raw);
     if (scoped) {
       const [, field, rawValue] = scoped;
       const value = rawValue.trim();
-      if (field === 'tag') {
+      if (field === 'tag' || field === 'тег') {
         items = items.filter(i => itemTags(i).some(tag => tag.toLowerCase().includes(value)));
-      } else if (field === 'note') {
+      } else if (field === 'note' || field === 'заметка') {
         items = items.filter(i => itemNote(i).toLowerCase().includes(value));
       } else {
-        const type = ['text', 'link', 'image'].find(t => t === value || t.startsWith(value))
+        const typeAliases = {
+          text: 'text', текст: 'text',
+          link: 'link', ссылка: 'link', ссылки: 'link',
+          image: 'image', фото: 'image', картинка: 'image', изображение: 'image',
+        };
+        const type = typeAliases[value]
+          || ['text', 'link', 'image'].find(t => t === value || t.startsWith(value))
           || value;
         items = items.filter(i => getContentType(i) === type);
       }
