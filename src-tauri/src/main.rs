@@ -360,6 +360,7 @@ fn main() {
             commands::update_item,
             commands::clear_history,
             commands::paste_item,
+            commands::paste_text,
             commands::copy_item,
             commands::get_image_url,
             commands::get_image_data_url,

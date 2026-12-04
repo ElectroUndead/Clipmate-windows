@@ -297,6 +297,18 @@ pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> R
 }
 
 #[tauri::command]
+pub fn paste_text(text: String, app: AppHandle) -> Result<(), String> {
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    clipboard.set_text(text).map_err(|e| e.to_string())?;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+    }
+    std::thread::sleep(Duration::from_millis(100));
+    simulate_paste();
+    Ok(())
+}
+
+#[tauri::command]
 pub fn copy_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let history = state.history.lock().map_err(|e| e.to_string())?;
     let item = history.iter().find(|i| i.id == item_id)

@@ -769,6 +769,10 @@ async function handlePaste(itemId) {
   try { await invoke('paste_item', { itemId }); } catch (e) { console.error(e); }
 }
 
+async function handlePasteText(text) {
+  try { await invoke('paste_text', { text }); } catch (e) { console.error(e); }
+}
+
 async function handleCopy(itemId) {
   try { await invoke('copy_item', { itemId }); showToast(t('toast.copied')); } catch (e) { console.error(e); showToast(t('toast.copyFailed')); }
 }
