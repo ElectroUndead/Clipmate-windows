@@ -820,6 +820,12 @@ async function init() {
     if (updateInfo?.available || wasAvailable) render();
   });
 
+  listen('paste-sequence', () => {
+    // Global hotkey: only paste when clips are actually marked, so pressing it
+    // by accident outside a selection produces no toast.
+    if (multiSelected.size > 0) pasteSelectedSequence();
+  });
+
   listen('window-shown', () => {
     playWindowShowAnimation();
     refreshVisibleTimes();
@@ -1571,7 +1577,7 @@ function render() {
             <span><span class="kbd">Enter</span> ${t('status.paste')}</span>
             <span><span class="kbd">Esc</span> ${t('status.close')}</span>
             <span><span class="kbd">1–9</span> ${t('status.slots')}</span>
-            <span><span class="kbd">L</span> ${t('status.sequence')}</span>
+            <span><span class="kbd">L</span> / <span class="kbd">Ctrl+Shift+B</span> ${t('status.sequence')}</span>
             <span><span class="kbd">Ctrl+click</span> ${t('status.ctrlClick')}</span>
           </div>
           <span class="version-badge">v${appVersion}</span>

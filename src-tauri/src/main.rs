@@ -304,6 +304,7 @@ fn main() {
             // 注册全局快捷键
             let shortcut = settings_clone.toggle_shortcut.clone();
             register_global_shortcut(&app_handle, &shortcut);
+            register_sequence_shortcut(&app_handle);
 
             // 启动剪贴板监听线程
             start_clipboard_watcher(app_handle.clone());
@@ -478,6 +479,29 @@ fn encode_clipboard_image(data: &[u8], width: usize, height: usize) -> Result<Ve
 }
 
 // ─── 全局快捷键 ────────────────────────────────────────────────
+
+const SEQUENCE_PASTE_SHORTCUT: &str = "Ctrl+Shift+B";
+
+/// Global shortcut for pasting the selected clips as one sequence. The
+/// selection lives in the webview, so the shortcut only asks it to paste.
+fn register_sequence_shortcut(app: &AppHandle) {
+    let gs = app.global_shortcut();
+    let _ = gs.unregister(SEQUENCE_PASTE_SHORTCUT);
+
+    if let Err(e) = gs.on_shortcut(SEQUENCE_PASTE_SHORTCUT, move |app, _shortcut, event| {
+        use tauri_plugin_global_shortcut::ShortcutState;
+        if event.state != ShortcutState::Pressed {
+            return;
+        }
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.emit("paste-sequence", ());
+        }
+    }) {
+        log_msg(&format!("Не удалось зарегистрировать хоткей пакетной вставки: {}", e));
+    } else {
+        log_msg(&format!("Хоткей пакетной вставки зарегистрирован: {}", SEQUENCE_PASTE_SHORTCUT));
+    }
+}
 
 fn register_global_shortcut(app: &AppHandle, shortcut: &str) {
     let gs = app.global_shortcut();
