@@ -49,6 +49,7 @@ const I18N = {
     'card.multiSelected': 'Снять выделение',
     'action.pasteSequence': 'Вставить выделенные',
     'status.sequence': 'пакет',
+    'status.ctrlClick': 'Ctrl+клик — пакет',
     'toast.noSelection': 'Сначала выделите записи',
 
     'tab.client': 'Клиенты',
@@ -196,6 +197,7 @@ const I18N = {
     'card.multiSelected': 'Remove from sequence',
     'action.pasteSequence': 'Paste selected clips',
     'status.sequence': 'sequence',
+    'status.ctrlClick': 'Ctrl+click — sequence',
     'toast.noSelection': 'Select clips first',
 
     'tab.client': 'Clients',
@@ -1377,6 +1379,7 @@ function render() {
             <span><span class="kbd">Esc</span> ${t('status.close')}</span>
             <span><span class="kbd">1–9</span> ${t('status.slots')}</span>
             <span><span class="kbd">L</span> ${t('status.sequence')}</span>
+            <span><span class="kbd">Ctrl+click</span> ${t('status.ctrlClick')}</span>
           </div>
           <span class="version-badge">v${appVersion}</span>
         </div>
@@ -2114,6 +2117,12 @@ function setupDelegatedEvents() {
     const card = e.target.closest?.('.clip-card');
     if (!card) return;
     const id = Number(card.dataset.id);
+    // Ctrl+click adds/removes the clip from the paste sequence without
+    // replacing the current single selection.
+    if (e.ctrlKey || e.metaKey) {
+      toggleMultiSelect(id);
+      return;
+    }
     document.querySelectorAll('.clip-card').forEach(c => c.classList.remove('selected'));
     card.classList.add('selected');
     selectedId = id;
