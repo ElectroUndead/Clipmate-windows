@@ -41,8 +41,8 @@ const I18N = {
     'card.delete': 'Удалить',
     'card.edit': 'Заметка и теги',
     'card.preview': 'Предпросмотр',
-    'card.reveal': 'Показать телефон и e-mail',
-    'card.hideData': 'Скрыть телефон и e-mail',
+    'card.reveal': 'Показать конфиденциальные данные',
+    'card.hideData': 'Скрыть конфиденциальные данные',
     'card.template': 'Заполнить шаблон',
     'context.copyImage': 'Копировать картинку',
     'card.multiSelect': 'Выделить для пакета',
@@ -112,7 +112,7 @@ const I18N = {
     'settings.group.general': 'Общие',
     'settings.autostart': 'Запуск при входе в Windows',
     'settings.showStatusBar': 'Показывать строку состояния',
-    'settings.maskPii': 'Маскировать телефоны и e-mail',
+    'settings.maskPii': 'Маскировать телефоны, e-mail и пароли',
     'settings.incognito': 'Не записывать новые копирования',
     'settings.maxItems': 'Максимум записей',
     'settings.group.storage': 'Хранилище',
@@ -202,8 +202,8 @@ const I18N = {
     'card.delete': 'Delete',
     'card.edit': 'Note and tags',
     'card.preview': 'Preview',
-    'card.reveal': 'Reveal phone and e-mail',
-    'card.hideData': 'Hide phone and e-mail',
+    'card.reveal': 'Reveal confidential data',
+    'card.hideData': 'Hide confidential data',
     'card.template': 'Fill template',
     'context.copyImage': 'Copy image',
     'card.multiSelect': 'Add to sequence',
@@ -273,7 +273,7 @@ const I18N = {
     'settings.group.general': 'General',
     'settings.autostart': 'Start with Windows',
     'settings.showStatusBar': 'Show status bar',
-    'settings.maskPii': 'Mask phones and e-mails',
+    'settings.maskPii': 'Mask phones, e-mails and passwords',
     'settings.incognito': 'Do not record new copies',
     'settings.maxItems': 'Maximum items',
     'settings.group.storage': 'Storage',
@@ -890,7 +890,8 @@ function getContentText(item) {
 function maskPii(text) {
   return text
     .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '***@***')
-    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '•••');
+    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '•••')
+    .replace(/((?:\b(?:password|passwd|pwd|pass|secret|token|api[_-]?key)\b|пароль)\s*[:=]\s*)(\S+)/gi, '$1••••••••');
 }
 
 function hasPii(text) {
@@ -900,8 +901,8 @@ function hasPii(text) {
 function getContentPreview(item) {
   const text = getContentText(item);
   const preview = text.length > 80 ? text.slice(0, 80) + '...' : text;
-  // Support operators often paste phone numbers and e-mails; keep them out of
-  // the visible preview until the operator explicitly reveals that card.
+  // Support operators often paste phones, e-mails and passwords; keep them out
+  // of the visible preview until the operator explicitly reveals that card.
   return settings.maskPii && !revealedPiiIds.has(item.id) ? maskPii(preview) : preview;
 }
 
