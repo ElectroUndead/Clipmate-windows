@@ -1006,15 +1006,25 @@ function toggleMultiSelect(id) {
   render();
 }
 
+function getSequenceText(ids) {
+  // Keep clipboard order stable: history is chronological, not filtered order.
+  return history.filter(item => ids.has(item.id)).map(getContentText).join('\n');
+}
+
+function sequenceTextForDrag(itemId) {
+  // A selected card drags the whole sequence; an unselected card drags itself.
+  const ids = multiSelected.size > 0 && multiSelected.has(itemId)
+    ? multiSelected
+    : new Set([itemId]);
+  return getSequenceText(ids);
+}
+
 async function pasteSelectedSequence() {
   if (multiSelected.size === 0) {
     showToast(t('toast.noSelection'));
     return;
   }
-  // Keep clipboard order stable: history is chronological, not filtered order.
-  const text = history.filter(item => multiSelected.has(item.id))
-    .map(getContentText)
-    .join('\n');
+  const text = getSequenceText(multiSelected);
   await handlePasteText(text);
   multiSelected.clear();
   syncKeepOpen();
@@ -1847,7 +1857,7 @@ function renderBottomCard(item) {
   const slot = pinnedSlot(item);
 
   return `
-    <div class="clip-card bottom-card ${isSelected ? 'selected' : ''}" data-id="${item.id}">
+    <div class="clip-card bottom-card ${isSelected ? 'selected' : ''}" data-id="${item.id}" draggable="true">
       <div class="card-content ${isImage ? 'image-content' : ''} ${hasMeta ? 'has-meta' : ''}">
         ${isImage ? `
           <img class="card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
@@ -1879,7 +1889,7 @@ function renderRightCard(item) {
   const slot = pinnedSlot(item);
 
   return `
-    <div class="clip-card right-card ${isSelected ? 'selected' : ''}" data-id="${item.id}">
+    <div class="clip-card right-card ${isSelected ? 'selected' : ''}" data-id="${item.id}" draggable="true">
       <div class="right-card-main">
         ${isImage ? `
           <img class="right-card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
@@ -2355,6 +2365,32 @@ function setupDelegatedEvents() {
   const app = document.getElementById('app');
   if (!app || app.dataset.delegated === '1') return;
   app.dataset.delegated = '1';
+
+  // Dragging a card out puts its text (or the whole selected sequence) into
+  // the OS drag payload so it can be dropped straight into a text field.
+  app.addEventListener('dragstart', (e) => {
+    const source = e.target.closest?.('.clip-card');
+    if (!source || e.target.closest?.('.card-action-btn')) {
+      e.preventDefault();
+      return;
+    }
+    const id = Number(source.dataset.id);
+    if (Number.isNaN(id)) return;
+    const text = sequenceTextForDrag(id);
+    if (!text) { e.preventDefault(); return; }
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    dt.setData('text/plain', text);
+    dt.setData('text/unicode', text);
+    dt.effectAllowed = 'copy';
+    source.classList.add('drag-source');
+    invoke('set_keep_open', { enabled: true }).catch((err) => console.error(err));
+  });
+
+  app.addEventListener('dragend', (e) => {
+    e.target.closest?.('.clip-card')?.classList.remove('drag-source');
+    syncKeepOpen();
+  });
 
   app.addEventListener('click', (e) => {
     const tag = e.target.closest?.('.tag-pill.clickable');

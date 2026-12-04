@@ -274,6 +274,10 @@ html, body {
   position: relative;
 }
 
+.clip-card[draggable="true"] { cursor: grab; }
+.clip-card[draggable="true"]:active { cursor: grabbing; }
+.clip-card.drag-source { opacity: 0.65; box-shadow: 0 0 0 2px var(--accent); }
+
 /* 底部模式卡片 */
 .bottom-card {
   flex: 0 0 270px;
