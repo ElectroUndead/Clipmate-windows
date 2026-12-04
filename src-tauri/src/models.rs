@@ -333,6 +333,8 @@ pub fn cleanup_old_images(keep_ids: &[i64], max_storage_mb: u64) {
                     let modified_time: chrono::DateTime<chrono::Local> = modified.into();
                     if modified_time < max_age {
                         let name = entry.file_name().to_string_lossy().to_string();
+                        // Pinned items are in keep_ids: age must not delete them.
+                        if keep_names.contains(&name) { continue; }
                         // 同时删除原图和缩略图
                         let _ = fs::remove_file(entry.path());
                         if name.starts_with("thumb_") {
@@ -351,14 +353,19 @@ pub fn cleanup_old_images(keep_ids: &[i64], max_storage_mb: u64) {
     }
 
     // 3. 总大小超限时，从最旧的开始删除
-    cleanup_oversized_images(max_storage_mb);
+    cleanup_oversized_images(max_storage_mb, keep_ids);
 }
 
-/// 检查图片总大小，超限时从最旧的开始删除
-fn cleanup_oversized_images(max_storage_mb: u64) {
+/// 检查图片总大小，超限时从最旧的开始删除；pinned items are never removed.
+fn cleanup_oversized_images(max_storage_mb: u64, keep_ids: &[i64]) {
     if max_storage_mb == 0 {
         return; // 0 = 无限制
     }
+
+    let keep_names: std::collections::HashSet<String> = keep_ids.iter().flat_map(|id| {
+        let base = id.to_string();
+        [format!("{}.png", base), format!("thumb_{}.png", base)]
+    }).collect();
 
     let dir = images_dir();
 
@@ -391,6 +398,7 @@ fn cleanup_oversized_images(max_storage_mb: u64) {
     let mut removed = 0;
     for (name, path, size, _) in files {
         if current_size <= max_size_bytes { break; }
+        if keep_names.contains(&name) { continue; }
         // 同时删除原图和缩略图
         let id_str = name.trim_end_matches(".png");
         let thumb_path = dir.join(format!("thumb_{}.png", id_str));
