@@ -50,7 +50,7 @@ pub struct AppSettings {
     pub max_storage_mb: u64,       // 最大存储容量 (MB)
     #[serde(default)]
     pub version: Option<String>,   // 记录版本号
-    /// Язык интерфейса: "ru" | "zh". По умолчанию русский.
+    /// Язык интерфейса: "ru" | "en". По умолчанию русский.
     #[serde(default = "default_language")]
     pub language: String,
 }

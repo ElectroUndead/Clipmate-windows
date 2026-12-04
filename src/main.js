@@ -123,130 +123,129 @@ const I18N = {
     'preview.loadFailed': 'Не удалось загрузить изображение',
     'preview.chars': '{n} {word}',
   },
-  zh: {
+  en: {
     'app.title': 'ClipMate',
 
-    'time.justNow': '刚刚',
-    'time.minutesAgo': '{n}分钟前',
-    'time.hoursAgo': '{n}小时前',
+    'time.justNow': 'just now',
+    'time.minutesAgo': '{n} min ago',
+    'time.hoursAgo': '{n} h ago',
 
-    'tab.all': '全部',
-    'tab.pinned': '固定',
-    'tab.text': '文字',
-    'tab.link': '链接',
-    'tab.image': '图片',
+    'tab.all': 'All',
+    'tab.pinned': 'Pinned',
+    'tab.text': 'Text',
+    'tab.link': 'Links',
+    'tab.image': 'Images',
 
-    'search.placeholder': '搜索剪贴板...',
-    'search.clear': '清除搜索',
-    'action.clearHistory': '清空历史',
-    'action.settings': '设置',
+    'search.placeholder': 'Search text, notes and tags…',
+    'search.clear': 'Clear search',
+    'action.clearHistory': 'Clear history',
+    'action.settings': 'Settings',
 
-    'empty.noResults': '没有匹配的结果',
-    'empty.noHistory': '还没有剪贴板内容',
+    'empty.noResults': 'No matches',
+    'empty.noHistory': 'Nothing in the clipboard yet',
 
     'status.records': '{n} {word}',
-    'status.recordsZh': '{n} 条记录',
-    'status.select': '选择',
-    'status.paste': '粘贴',
-    'status.close': '关闭',
+    'status.select': 'select',
+    'status.paste': 'paste',
+    'status.close': 'close',
 
-    'type.link': '链接',
-    'type.image': '图片',
-    'type.text': '文字',
+    'type.link': 'Link',
+    'type.image': 'Image',
+    'type.text': 'Text',
 
-    'card.pin': '固定',
-    'card.unpin': '取消固定',
-    'card.delete': '删除',
-    'card.edit': '标签与备注',
-    'card.preview': '预览',
+    'card.pin': 'Pin',
+    'card.unpin': 'Unpin',
+    'card.delete': 'Delete',
+    'card.edit': 'Note and tags',
+    'card.preview': 'Preview',
 
-    'tags.filterLabel': '标签',
-    'tags.all': '全部',
+    'tags.filterLabel': 'Tags',
+    'tags.all': 'All',
     'tags.more': '+{n}',
-    'tags.remove': '删除标签',
-    'tags.filterTitle': '按标签筛选：{tag}',
+    'tags.remove': 'Remove tag',
+    'tags.filterTitle': 'Filter by tag "{tag}"',
 
-    'toast.copied': '已复制',
-    'toast.cleared': '已清空',
-    'toast.settingsSaved': '设置已保存',
-    'toast.itemUpdated': '已保存修改',
-    'toast.copyFailed': '复制失败',
-    'toast.saveFailed': '保存失败',
+    'toast.copied': 'Copied',
+    'toast.cleared': 'History cleared',
+    'toast.settingsSaved': 'Settings saved',
+    'toast.itemUpdated': 'Changes saved',
+    'toast.copyFailed': 'Could not copy',
+    'toast.saveFailed': 'Could not save',
 
-    'confirm.clear': '确定清空所有未固定的剪贴板历史吗？',
-    'confirm.cancel': '取消',
-    'confirm.ok': '确定',
+    'confirm.clear': 'Clear all history except pinned items?',
+    'confirm.cancel': 'Cancel',
+    'confirm.ok': 'Clear',
 
-    'update.newVersion': '发现新版本',
-    'update.download': '下载',
-    'update.dontRemind': '不再提示',
-    'update.dismiss': '关闭',
+    'update.newVersion': 'New version available',
+    'update.download': 'Download',
+    'update.dontRemind': 'Do not remind again',
+    'update.dismiss': 'Dismiss',
 
-    'settings.title': '设置',
-    'settings.group.appearance': '外观',
-    'settings.layout': '布局',
-    'settings.layout.bottom': '底部',
-    'settings.layout.right': '右侧',
-    'settings.theme': '主题',
-    'settings.theme.dark': '深色',
-    'settings.theme.light': '浅色',
-    'settings.language': '界面语言',
-    'settings.group.general': '通用',
-    'settings.autostart': '开机自启动',
-    'settings.showStatusBar': '显示状态栏',
-    'settings.maxItems': '最大条数',
-    'settings.group.storage': '存储',
-    'settings.maxStorage': '图片存储上限',
-    'settings.unlimited': '无限制',
-    'settings.usage': '当前存储用量',
-    'settings.loading': '加载中...',
+    'settings.title': 'Settings',
+    'settings.group.appearance': 'Appearance',
+    'settings.layout': 'Layout',
+    'settings.layout.bottom': 'Bottom',
+    'settings.layout.right': 'Right',
+    'settings.theme': 'Theme',
+    'settings.theme.dark': 'Dark',
+    'settings.theme.light': 'Light',
+    'settings.language': 'Interface language',
+    'settings.group.general': 'General',
+    'settings.autostart': 'Start with Windows',
+    'settings.showStatusBar': 'Show status bar',
+    'settings.maxItems': 'Maximum items',
+    'settings.group.storage': 'Storage',
+    'settings.maxStorage': 'Image storage limit',
+    'settings.unlimited': 'Unlimited',
+    'settings.usage': 'Current usage',
+    'settings.loading': 'Loading…',
     'settings.usageValue': '{size} · {count}',
-    'settings.usageFailed': '获取失败',
-    'settings.images': '{n} 张图片',
-    'settings.group.shortcuts': '快捷键',
-    'settings.toggleShortcut': '显示 / 隐藏窗口',
-    'settings.toggleShortcutDesc': '全局快捷键',
-    'settings.settingsShortcut': '打开设置',
-    'settings.settingsShortcutDesc': '应用内快捷键',
-    'settings.recording': '按下快捷键...',
-    'settings.shortcutUnset': '未设置',
-    'settings.about': '关于',
-    'settings.checking': '检查中...',
-    'settings.checkUpdate': '检查更新',
-    'settings.upToDate': '已是最新版本 ✅',
-    'settings.checkFailed': '检查失败',
-    'settings.newAvailable': '发现新版本 v{v}',
-    'settings.goDownload': '前往下载',
-    'settings.cancel': '取消',
-    'settings.save': '保存并应用',
+    'settings.usageFailed': 'Could not retrieve',
+    'settings.images': '{n} {word}',
+    'settings.group.shortcuts': 'Shortcuts',
+    'settings.toggleShortcut': 'Show / hide window',
+    'settings.toggleShortcutDesc': 'Global shortcut',
+    'settings.settingsShortcut': 'Open settings',
+    'settings.settingsShortcutDesc': 'In-app shortcut',
+    'settings.recording': 'Press a key combination…',
+    'settings.shortcutUnset': 'Not set',
+    'settings.about': 'About',
+    'settings.checking': 'Checking…',
+    'settings.checkUpdate': 'Check for updates',
+    'settings.upToDate': 'You are up to date ✅',
+    'settings.checkFailed': 'Could not check for updates',
+    'settings.newAvailable': 'Version v{v} is available',
+    'settings.goDownload': 'Download',
+    'settings.cancel': 'Cancel',
+    'settings.save': 'Save and apply',
 
-    'edit.title': '标签与备注',
-    'edit.note': '备注',
-    'edit.notePlaceholder': '添加描述或备注...',
-    'edit.tags': '标签',
-    'edit.tagPlaceholder': '输入标签后按 Enter',
-    'edit.addTag': '添加',
-    'edit.noTags': '还没有标签',
-    'edit.tagsHint': '点击主界面上的标签即可筛选',
-    'edit.cancel': '取消',
-    'edit.save': '保存',
+    'edit.title': 'Note and tags',
+    'edit.note': 'Note',
+    'edit.notePlaceholder': 'Add a description or comment…',
+    'edit.tags': 'Tags',
+    'edit.tagPlaceholder': 'Enter a tag and press Enter',
+    'edit.addTag': 'Add',
+    'edit.noTags': 'No tags yet',
+    'edit.tagsHint': 'Tags can be used as filters on the main screen',
+    'edit.cancel': 'Cancel',
+    'edit.save': 'Save',
 
-    'preview.title': '预览',
-    'preview.copy': '复制',
-    'preview.paste': '粘贴',
-    'preview.close': '关闭',
-    'preview.note': '备注',
-    'preview.tags': '标签',
-    'preview.imageAlt': '剪贴板图片',
-    'preview.imageSize': '图片（{width}×{height}）',
-    'preview.loading': '正在加载图片...',
-    'preview.loadFailed': '图片加载失败',
-    'preview.chars': '{n} 个字符',
+    'preview.title': 'Item preview',
+    'preview.copy': 'Copy',
+    'preview.paste': 'Paste',
+    'preview.close': 'Close',
+    'preview.note': 'Note',
+    'preview.tags': 'Tags',
+    'preview.imageAlt': 'Clipboard image',
+    'preview.imageSize': 'Image ({width}×{height})',
+    'preview.loading': 'Loading image…',
+    'preview.loadFailed': 'Could not load image',
+    'preview.chars': '{n} {word}',
   },
 };
 
 function currentLang() {
-  return settings.language === 'zh' ? 'zh' : 'ru';
+  return settings.language === 'en' ? 'en' : 'ru';
 }
 
 function t(key, params) {
@@ -268,23 +267,33 @@ function ruForm(n, one, few, many) {
   return many;
 }
 
+function enForm(n, one, many) {
+  return n === 1 ? one : many;
+}
+
 function recordsLabel(n) {
-  if (currentLang() === 'zh') return t('status.recordsZh', { n });
-  return t('status.records', { n, word: ruForm(n, 'запись', 'записи', 'записей') });
+  const word = currentLang() === 'en'
+    ? enForm(n, 'record', 'records')
+    : ruForm(n, 'запись', 'записи', 'записей');
+  return t('status.records', { n, word });
 }
 
 function imagesLabel(n) {
-  if (currentLang() === 'zh') return t('settings.images', { n });
-  return t('settings.images', { n, word: ruForm(n, 'изображение', 'изображения', 'изображений') });
+  const word = currentLang() === 'en'
+    ? enForm(n, 'image', 'images')
+    : ruForm(n, 'изображение', 'изображения', 'изображений');
+  return t('settings.images', { n, word });
 }
 
 function charsLabel(n) {
-  if (currentLang() === 'zh') return t('preview.chars', { n });
-  return t('preview.chars', { n, word: ruForm(n, 'символ', 'символа', 'символов') });
+  const word = currentLang() === 'en'
+    ? enForm(n, 'character', 'characters')
+    : ruForm(n, 'символ', 'символа', 'символов');
+  return t('preview.chars', { n, word });
 }
 
 function applyLanguage() {
-  document.documentElement.lang = currentLang();
+  document.documentElement.lang = currentLang() === 'en' ? 'en' : 'ru';
   document.title = t('app.title');
 }
 
@@ -482,7 +491,7 @@ function normalizeHistory(items) {
 
 function normalizeSettings(raw) {
   const merged = { ...DEFAULT_SETTINGS, ...(raw || {}) };
-  if (merged.language !== 'zh') merged.language = 'ru';
+  if (merged.language !== 'ru' && merged.language !== 'en') merged.language = 'ru';
   if (merged.theme !== 'light') merged.theme = 'dark';
   return merged;
 }
@@ -651,7 +660,7 @@ function formatTime(iso) {
   if (diff < 60000) return t('time.justNow');
   if (diff < 3600000) return t('time.minutesAgo', { n: Math.floor(diff / 60000) });
   if (diff < 86400000) return t('time.hoursAgo', { n: Math.floor(diff / 3600000) });
-  return d.toLocaleDateString(currentLang() === 'zh' ? 'zh-CN' : 'ru-RU', { month: 'numeric', day: 'numeric' });
+  return d.toLocaleDateString(currentLang() === 'en' ? 'en-US' : 'ru-RU', { month: 'numeric', day: 'numeric' });
 }
 
 function isUrl(text) {
@@ -1387,8 +1396,8 @@ function renderSettings() {
           <div class="settings-row">
             <span class="settings-label">${t('settings.language')}</span>
             <select class="settings-select" id="setting-language">
-              <option value="ru" ${settings.language !== 'zh' ? 'selected' : ''}>Русский</option>
-              <option value="zh" ${settings.language === 'zh' ? 'selected' : ''}>中文</option>
+              <option value="ru" ${settings.language !== 'en' ? 'selected' : ''}>Русский</option>
+              <option value="en" ${settings.language === 'en' ? 'selected' : ''}>English</option>
             </select>
           </div>
         </div>
@@ -1927,7 +1936,7 @@ function bindSettingsEvents() {
   document.getElementById('setting-maxstorage')?.addEventListener('change', (e) => { settings.maxStorageMb = parseInt(e.target.value); });
 
   document.getElementById('setting-language')?.addEventListener('change', (e) => {
-    settings.language = e.target.value === 'zh' ? 'zh' : 'ru';
+    settings.language = e.target.value === 'en' ? 'en' : 'ru';
     applyLanguage();
     render();
   });
