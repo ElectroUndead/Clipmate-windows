@@ -702,6 +702,9 @@ fn expand_window(
     enabled: bool,
     geometry: &Mutex<WindowGeometry>,
     label: &str,
+    width_ratio: f64,
+    height_ratio: f64,
+    max_size: Option<(u32, u32)>,
 ) -> Result<(), String> {
     let window = app
         .get_webview_window("main")
@@ -719,8 +722,9 @@ fn expand_window(
         let (left, top, right, bottom) = selected_work_area(app);
         let work_w = (right - left).max(1) as f64;
         let work_h = (bottom - top).max(1) as f64;
-        let w = (work_w * 0.94).round() as u32;
-        let h = (work_h * 0.94).round() as u32;
+        let (max_w, max_h) = max_size.unwrap_or((u32::MAX, u32::MAX));
+        let w = (work_w * width_ratio).round().min(max_w as f64) as u32;
+        let h = (work_h * height_ratio).round().min(max_h as f64) as u32;
         let x = left + ((work_w - w as f64) / 2.0).round() as i32;
         let y = top + ((work_h - h as f64) / 2.0).round() as i32;
 
@@ -757,12 +761,31 @@ fn expand_window(
 
 #[tauri::command]
 pub fn set_preview_window(app: AppHandle, enabled: bool) -> Result<(), String> {
-    expand_window(&app, enabled, &PREVIEW_WINDOW_GEOMETRY, "Предпросмотр")
+    // The preview is a compact modal, not a second full-screen window. Keep it
+    // around 55% of the work area but cap it so 34-inch monitors do not produce
+    // a giant sheet that is hard to close and read.
+    expand_window(
+        &app,
+        enabled,
+        &PREVIEW_WINDOW_GEOMETRY,
+        "Предпросмотр",
+        0.55,
+        0.55,
+        Some((960, 720)),
+    )
 }
 
 #[tauri::command]
 pub fn set_dialog_window(app: AppHandle, enabled: bool) -> Result<(), String> {
-    expand_window(&app, enabled, &DIALOG_WINDOW_GEOMETRY, "Диалог")
+    expand_window(
+        &app,
+        enabled,
+        &DIALOG_WINDOW_GEOMETRY,
+        "Диалог",
+        0.94,
+        0.94,
+        None,
+    )
 }
 
 #[tauri::command]

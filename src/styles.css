@@ -1725,28 +1725,32 @@ html, body {
 .edit-hint { font-size: 10px; color: var(--text-tertiary); margin-top: 6px; }
 
 /* ─── Предпросмотр записи ─────────────────────────────────────── */
-/* The preview replaces the whole panel: an opaque surface avoids showing the
-   blurred clipboard behind it, so it reads as one modal instead of a dialog
-   floating over a second interface. */
+/* The preview is one compact modal on an opaque surface: no blurred clipboard
+   behind it, and the header with the close button always stays visible. */
 .preview-overlay {
   z-index: 2500;
-  padding: 0;
+  padding: 16px;
   background: #141416;
   backdrop-filter: none;
 }
 .preview-dialog {
-  width: 100vw;
-  max-width: none;
-  height: 100vh;
-  max-height: none;
-  border: none;
-  border-radius: 0;
-  background: #141416;
+  width: min(1100px, 92vw);
+  max-width: 92vw;
+  height: auto;
+  max-height: 88vh;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: #1b1b1f;
   backdrop-filter: none;
-  box-shadow: none;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
   animation: fadeIn 0.12s ease;
 }
-.preview-dialog.image-mode { width: 100vw; max-width: none; height: 100vh; }
+.preview-dialog.image-mode {
+  width: min(1100px, 92vw);
+  max-width: 92vw;
+  height: min(850px, 88vh);
+  max-height: 88vh;
+}
 .preview-dialog.image-mode .preview-body {
   display: flex;
   flex-direction: column;
@@ -1758,8 +1762,12 @@ html, body {
   overflow-y: auto;
 }
 
-[data-theme="light"] .preview-overlay,
-[data-theme="light"] .preview-dialog { background: #f5f5f7; }
+[data-theme="light"] .preview-overlay { background: #ececf0; }
+[data-theme="light"] .preview-dialog {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+}
 
 .preview-text {
   font-size: 14px;
@@ -1792,7 +1800,7 @@ html, body {
 
 .preview-image {
   max-width: 100%;
-  max-height: calc(100vh - 150px);
+  max-height: calc(88vh - 150px);
   object-fit: contain;
   border-radius: 4px;
   display: block;
