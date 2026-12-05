@@ -609,6 +609,8 @@ let dialogWindowExpanded = false;
 let templateDialog = null; // { id, text, fields: [] }
 let multiSelected = new Set();
 let dragSelect = null; // { startId, startX, startY, base, additive, wasSelected, moved, active }
+let isDraggingOut = false;
+let pendingHistoryRender = false;
 let suppressCardClickUntil = 0;
 
 // Предпросмотр теперь живёт внутри обычной панели: разворачивать всё окно
@@ -814,6 +816,16 @@ function normalizeSettings(raw) {
   return merged;
 }
 
+function canRenderMainList() {
+  return !editDialog && !previewState && !showSettings && !confirmDialog && !templateDialog;
+}
+
+function flushPendingHistoryRender() {
+  if (!pendingHistoryRender || isDraggingOut || dragSelect?.active || !canRenderMainList()) return;
+  pendingHistoryRender = false;
+  render();
+}
+
 async function refreshHistory() {
   if (historyRefreshRunning) {
     historyRefreshQueued = true;
@@ -829,7 +841,10 @@ async function refreshHistory() {
     // A full render() rebuilds every overlay, dropping the caret in the note
     // editor and the focused button in dialogs. Overlays re-render on close,
     // so defer the list update until then.
-    if (changed && !editDialog && !previewState && !showSettings && !confirmDialog && !templateDialog) render();
+    if (changed && canRenderMainList()) {
+      if (dragSelect?.active || isDraggingOut) pendingHistoryRender = true;
+      else render();
+    }
   } catch (e) {
     console.error('History refresh failed:', e);
   } finally {
@@ -1144,9 +1159,13 @@ function finishDragSelect() {
   const wasActive = dragSelect.active;
   dragSelect = null;
   app?.classList.remove('drag-selecting');
-  if (!wasActive) return;
+  if (!wasActive) {
+    flushPendingHistoryRender();
+    return;
+  }
   // The click that follows a drag would otherwise select a single card.
   suppressCardClickUntil = performance.now() + 500;
+  pendingHistoryRender = false;
   syncKeepOpen();
   render();
 }
@@ -1404,6 +1423,8 @@ async function handleSkipUpdate(version) {
 async function handleSaveSettings() {
   try {
     await invoke('save_settings_cmd', { newSettings: settings });
+    recordingTarget = null;
+    recordingKeys = '';
     settingsSnapshot = null;
     settingsLanguageSnapshot = settings.language;
     settingsError = '';
@@ -2510,6 +2531,8 @@ function openSettings() {
   editDialog = null;
   exitPreviewWindow();
   previewState = null;
+  recordingTarget = null;
+  recordingKeys = '';
   settingsSnapshot = { ...settings };
   settingsLanguageSnapshot = settings.language;
   settingsError = '';
@@ -2529,6 +2552,8 @@ function closeSettings() {
     applyUiScale();
     settingsSnapshot = null;
   }
+  recordingTarget = null;
+  recordingKeys = '';
   settingsLanguageSnapshot = settings.language;
   settingsError = '';
   showSettings = false;
@@ -2549,14 +2574,20 @@ function setupDelegatedEvents() {
   app.dataset.delegated = '1';
 
   // Plain left-button drag selects the cards under the pointer. Dragging an
-  // already selected card still uses the native drag payload for drag-out.
+  // already selected card uses the native drag payload for drag-out without
+  // entering sweep-selection or capturing the pointer.
   app.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    suppressCardClickUntil = 0;
     const card = e.target.closest?.('.clip-card');
     if (!card || e.target.closest?.('.card-action-btn')) return;
     const id = Number(card.dataset.id);
     if (Number.isNaN(id)) return;
     const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    if (multiSelected.has(id) && !additive) {
+      dragSelect = null;
+      return;
+    }
     dragSelect = {
       startId: id,
       startX: e.clientX,
@@ -2565,13 +2596,13 @@ function setupDelegatedEvents() {
       captured: false,
       base: additive ? new Set(multiSelected) : new Set(),
       additive,
-      wasSelected: multiSelected.has(id),
+      wasSelected: false,
       moved: false,
       active: false,
     };
-    // Native drag suppresses the pointermove stream, so a card that is not
-    // being dragged out (unselected, or an additive sweep) must not start one.
-    if (!dragSelect.wasSelected || dragSelect.additive) e.preventDefault();
+    // Native drag suppresses the pointermove stream, so a card that is
+    // starting a sweep-selection must not initiate native drag.
+    e.preventDefault();
   });
 
   window.addEventListener('pointermove', (e) => {
@@ -2599,6 +2630,7 @@ function setupDelegatedEvents() {
 
   window.addEventListener('pointerup', finishDragSelect);
   window.addEventListener('pointercancel', finishDragSelect);
+  window.addEventListener('blur', finishDragSelect);
 
   // Dragging a card out puts its text (or the whole selected sequence) into
   // the OS drag payload so it can be dropped straight into a text field.
@@ -2613,6 +2645,12 @@ function setupDelegatedEvents() {
       dragSelect.moved = true;
       dragSelect.active = true;
       app.classList.add('drag-selecting');
+      if (!dragSelect.captured && dragSelect.pointerId !== undefined) {
+        try {
+          app.setPointerCapture(dragSelect.pointerId);
+          dragSelect.captured = true;
+        } catch (err) { /* pointer capture is best-effort */ }
+      }
       applyDragSelection(e.clientX, e.clientY);
       return;
     }
@@ -2622,6 +2660,7 @@ function setupDelegatedEvents() {
     if (!text) { e.preventDefault(); return; }
     const dt = e.dataTransfer;
     if (!dt) return;
+    isDraggingOut = true;
     dt.setData('text/plain', text);
     dt.setData('text/unicode', text);
     dt.effectAllowed = 'copy';
@@ -2631,9 +2670,11 @@ function setupDelegatedEvents() {
 
   app.addEventListener('dragend', (e) => {
     e.target.closest?.('.clip-card')?.classList.remove('drag-source');
+    isDraggingOut = false;
     dragSelect = null;
     app.classList.remove('drag-selecting');
     syncKeepOpen();
+    flushPendingHistoryRender();
   });
 
   app.addEventListener('click', (e) => {
@@ -3238,6 +3279,7 @@ function setupKeyboardNav() {
 
     const selectByOffset = (offset) => {
       e.preventDefault();
+      if (isInteractive) focusMainView();
       const idx = items.findIndex(i => i.id === selectedId);
       // Без выделения любая стрелка начинает с первой карточки, на краях
       // список не зацикливается — иначе полоса улетает в другой конец.
