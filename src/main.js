@@ -1440,25 +1440,13 @@ function addTagTo(tags, raw) {
 function openEditDialog(id, focusFolder = false) {
   const item = history.find(i => i.id === id);
   if (!item) return;
-  exitPreviewWindow();
+  // The note editor lives in the standalone preview window: it can be moved
+  // anywhere on screen and resized instead of being trapped in the panel.
+  editDialog = null;
   previewState = null;
-  editDialog = {
-    id,
-    tags: [...itemTags(item)],
-    note: itemNote(item),
-    content: item.content.type === 'text' ? item.content.content : '',
-    tagInput: '',
-    folder: itemFolder(item),
-    focusFolder,
-  };
-  render();
-  if (focusFolder) {
-    focusFolderInput();
-    return;
-  }
-  requestAnimationFrame(() => {
-    const note = document.getElementById('edit-note');
-    if (note) note.focus();
+  invoke('open_preview_window', { itemId: id, edit: true, focusFolder }).catch((e) => {
+    console.error(e);
+    showToast(t('preview.loadFailed'));
   });
 }
 
@@ -3312,6 +3300,8 @@ let standaloneStatusTimer = null;
 let standaloneLoading = true;
 let standaloneEditing = false;
 let standalonePendingId = null;
+let standalonePendingEdit = Boolean(window.__PREVIEW_EDIT__);
+let standaloneFocusFolder = Boolean(window.__PREVIEW_EDIT_FOLDER__);
 let standaloneDraft = { content: '', note: '', tags: '', folder: '' };
 
 function standalonePreviewItem() {
@@ -3485,6 +3475,13 @@ function startStandaloneEdit(item) {
     folder: itemFolder(item),
   };
   renderStandalonePreview();
+  if (standaloneFocusFolder) {
+    standaloneFocusFolder = false;
+    requestAnimationFrame(() => {
+      const select = document.getElementById('sp-edit-folder-select');
+      if (select) select.focus();
+    });
+  }
 }
 
 function cancelStandaloneEdit() {
@@ -3626,6 +3623,16 @@ async function initStandalonePreview() {
     applyStandaloneTarget(next);
   });
 
+  listen('preview-edit', (event) => {
+    standaloneFocusFolder = Boolean(event.payload);
+    if (standaloneLoading) {
+      standalonePendingEdit = true;
+      return;
+    }
+    const item = standalonePreviewItem();
+    if (item) startStandaloneEdit(item);
+  });
+
   const queryId = new URLSearchParams(window.location.search).get('id');
   const initialId = Number(window.__PREVIEW_ID__ ?? queryId);
   standaloneItemId = Number.isFinite(initialId) && initialId > 0 ? initialId : null;
@@ -3649,6 +3656,12 @@ async function initStandalonePreview() {
     standalonePendingId = null;
   }
   renderStandalonePreview();
+
+  if (standalonePendingEdit) {
+    standalonePendingEdit = false;
+    const item = standalonePreviewItem();
+    if (item) startStandaloneEdit(item);
+  }
 
   listen('history-updated', async () => {
     if (standaloneEditing) return; // Do not wipe the fields while editing.

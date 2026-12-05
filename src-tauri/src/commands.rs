@@ -99,13 +99,24 @@ pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
 /// the existing one. The preview used to be an in-panel modal, which could not
 /// leave the narrow clipboard window and disappeared with it.
 #[tauri::command]
-pub async fn open_preview_window(item_id: i64, app: AppHandle) -> Result<(), String> {
+pub async fn open_preview_window(
+    item_id: i64,
+    edit: Option<bool>,
+    focus_folder: Option<bool>,
+    app: AppHandle,
+) -> Result<(), String> {
+    let edit = edit.unwrap_or(false);
+    let focus_folder = focus_folder.unwrap_or(false);
+
     if let Some(window) = app.get_webview_window("preview") {
         let _ = window.emit("preview-target", item_id);
+        if edit {
+            let _ = window.emit("preview-edit", focus_folder);
+        }
         let shown = window.show();
         log_msg(&format!(
-            "Окно просмотра уже открыто, новая запись {}, показ: {:?}",
-            item_id, shown
+            "Окно просмотра уже открыто, новая запись {}, режим редактирования: {}, показ: {:?}",
+            item_id, edit, shown
         ));
         return Ok(());
     }
@@ -142,13 +153,16 @@ pub async fn open_preview_window(item_id: i64, app: AppHandle) -> Result<(), Str
     .shadow(false)
     .inner_size(width, height)
     .initialization_script(&format!(
-        "window.__PREVIEW_ID__ = {};",
-        item_id
+        "window.__PREVIEW_ID__ = {}; window.__PREVIEW_EDIT__ = {}; window.__PREVIEW_EDIT_FOLDER__ = {};",
+        item_id, edit, focus_folder
     ))
     .on_page_load(move |window, _payload| {
         // The init script normally provides the id before the bundle runs.
         // Re-emit it after the page loads as a fallback for slow starts.
         let _ = window.emit("preview-target", item_id);
+        if edit {
+            let _ = window.emit("preview-edit", focus_folder);
+        }
     })
     .build()
     .map_err(|e| {

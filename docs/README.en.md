@@ -37,7 +37,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **Two layouts** — a bottom bar or a vertical right sidebar; the default monitor and theme are configurable.
 - **Built-in SVG icons** — one stroked icon set using `currentColor`, with no external images or icon fonts.
 - **Text, links, images and folders** — image thumbnails and previews; a folder can hold clips of different types. Folders appear as filter chips and card badges; the folder button or the folder field in the dialog moves a clip.
-- **Notes, tags and editing** — the “Note and tags” dialog changes the text or URL itself and adds a description and tags; tags double as filters.
+- **Notes, tags and editing** — a separate movable “Note and tags” window changes the text or URL itself and adds a description, tags and folder. The window can be moved around the screen and resized; tags double as filters.
 - **Field-scoped search** — `tag:`, `note:`, `type:` (`text`, `link`, `image`); the Russian aliases `тег:`, `заметка:`, `тип:` also work. Beside it are compact SVG type filters: All, Pinned, Text, Links and Images.
 - **Pinned clips** — kept at the top; keys `1`–`9` paste the matching slot.
 - **Templates** — clips tagged `tpl:` with `{{ticket}}`, `{{name}}`, `{{client}}`, `{{phone}}` and `{{email}}` fields open a fill-in dialog and paste the result.
@@ -67,7 +67,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 | `←` `↑` / `→` `↓` | Move the selection (direction follows the layout, keys customizable) |
 | `Enter` or double-click | Paste the selected clip (key customizable) |
 | `Space` | Open the clip preview (key customizable) |
-| `E` | Open the “Note and tags” dialog (key customizable) |
+| `E` | Open the “Note and tags” window (key customizable) |
 | `Ctrl + left-click` / ☑️ / “Select all” button | Add a clip to the sequence; repeat the action to deselect |
 | `Drag a card into an input field` | Paste that clip or the whole sequence |
 | `L` | Paste the marked sequence (key customizable) |
