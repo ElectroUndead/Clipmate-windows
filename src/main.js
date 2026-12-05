@@ -196,6 +196,9 @@ const I18N = {
     'preview.tags': 'Теги',
     'preview.imageAlt': 'Изображение из буфера обмена',
     'preview.imageSize': 'Изображение ({width}×{height})',
+    'preview.zoomIn': 'Увеличить',
+    'preview.zoomOut': 'Уменьшить',
+    'preview.zoomReset': 'Сбросить масштаб',
     'preview.loading': 'Загрузка…',
     'preview.loadFailed': 'Не удалось загрузить запись',
     'preview.chars': '{n} {word}',
@@ -376,6 +379,9 @@ const I18N = {
     'preview.tags': 'Tags',
     'preview.imageAlt': 'Clipboard image',
     'preview.imageSize': 'Image ({width}×{height})',
+    'preview.zoomIn': 'Zoom in',
+    'preview.zoomOut': 'Zoom out',
+    'preview.zoomReset': 'Reset zoom',
     'preview.loading': 'Loading…',
     'preview.loadFailed': 'Could not load this clip',
     'preview.chars': '{n} {word}',
@@ -3345,6 +3351,16 @@ function renderStandalonePreview() {
   }
 }
 
+function imageZoomControls() {
+  return `
+    <div class="sp-zoom-controls">
+      <button type="button" class="sp-zoom-btn" data-zoom="out" title="${escapeAttr(t('preview.zoomOut'))}" aria-label="${escapeAttr(t('preview.zoomOut'))}">−</button>
+      <button type="button" class="sp-zoom-btn sp-zoom-level" data-zoom="reset" data-zoom-level title="${escapeAttr(t('preview.zoomReset'))}" aria-label="${escapeAttr(t('preview.zoomReset'))}">100%</button>
+      <button type="button" class="sp-zoom-btn" data-zoom="in" title="${escapeAttr(t('preview.zoomIn'))}" aria-label="${escapeAttr(t('preview.zoomIn'))}">+</button>
+    </div>
+  `;
+}
+
 function renderStandalonePreviewCore() {
   const root = document.getElementById('app');
   if (!root) return;
@@ -3388,7 +3404,8 @@ function renderStandalonePreviewCore() {
           ${isImage ? `
             <div class="sp-image-wrap sp-edit-image-wrap">
               <div class="sp-image-loading" id="sp-image-loading">${t('preview.loading')}</div>
-              <img class="sp-image" id="sp-image" alt="${escapeAttr(t('preview.imageAlt'))}" ${standaloneImageSrc ? `src="${escapeAttr(standaloneImageSrc)}"` : ''} style="${standaloneImageSrc ? '' : 'display:none'}" />
+              <img class="sp-image" id="sp-image" draggable="false" alt="${escapeAttr(t('preview.imageAlt'))}" ${standaloneImageSrc ? `src="${escapeAttr(standaloneImageSrc)}"` : ''} style="${standaloneImageSrc ? '' : 'display:none'}" />
+              ${imageZoomControls()}
             </div>
           ` : `
             <label class="sp-field">
@@ -3437,7 +3454,8 @@ function renderStandalonePreviewCore() {
         ${isImage ? `
           <div class="sp-image-wrap" id="sp-image-wrap">
             <div class="sp-image-loading" id="sp-image-loading">${t('preview.loading')}</div>
-            <img class="sp-image" id="sp-image" alt="${escapeAttr(t('preview.imageAlt'))}" ${standaloneImageSrc ? `src="${escapeAttr(standaloneImageSrc)}"` : ''} style="${standaloneImageSrc ? '' : 'display:none'}" />
+            <img class="sp-image" id="sp-image" draggable="false" alt="${escapeAttr(t('preview.imageAlt'))}" ${standaloneImageSrc ? `src="${escapeAttr(standaloneImageSrc)}"` : ''} style="${standaloneImageSrc ? '' : 'display:none'}" />
+            ${imageZoomControls()}
           </div>
         ` : `
           <div class="sp-text">${escapeHtml(text)}</div>
@@ -3585,6 +3603,113 @@ function bindStandalonePreviewEvents(item = null, isImage = false) {
       setStandaloneStatus(t('toast.copyFailed'));
     }
   });
+
+  setupStandaloneImageZoom();
+}
+
+function setupStandaloneImageZoom() {
+  const wrap = document.querySelector('.sp-image-wrap');
+  const img = wrap?.querySelector('.sp-image');
+  if (!wrap || !img) return;
+
+  let scale = 1;
+  let tx = 0;
+  let ty = 0;
+  let drag = null;
+  const level = wrap.querySelector('[data-zoom-level]');
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+  const apply = () => {
+    img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    wrap.classList.toggle('zoomed', scale > 1.001);
+    if (level) level.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const clampPan = () => {
+    const width = img.clientWidth || img.naturalWidth || 1;
+    const height = img.clientHeight || img.naturalHeight || 1;
+    const maxX = Math.max(0, (width * scale - wrap.clientWidth) / 2);
+    const maxY = Math.max(0, (height * scale - wrap.clientHeight) / 2);
+    tx = clamp(tx, -maxX, maxX);
+    ty = clamp(ty, -maxY, maxY);
+  };
+
+  const setScale = (next, clientX = null, clientY = null) => {
+    next = clamp(next, 1, 6);
+    if (Math.abs(next - scale) < 0.001) return;
+    if (clientX !== null && clientY !== null && scale > 0) {
+      const rect = wrap.getBoundingClientRect();
+      const localX = clientX - rect.left - rect.width / 2;
+      const localY = clientY - rect.top - rect.height / 2;
+      const pointX = (localX - tx) / scale;
+      const pointY = (localY - ty) / scale;
+      tx = localX - pointX * next;
+      ty = localY - pointY * next;
+    }
+    scale = next;
+    if (scale <= 1.001) {
+      scale = 1;
+      tx = 0;
+      ty = 0;
+    }
+    clampPan();
+    apply();
+  };
+
+  wrap.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    setScale(scale * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY);
+  }, { passive: false });
+
+  wrap.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || scale <= 1 || e.target.closest('.sp-zoom-controls')) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: tx, oy: ty };
+    wrap.classList.add('panning');
+    wrap.setPointerCapture?.(e.pointerId);
+    e.preventDefault();
+  });
+
+  wrap.addEventListener('pointermove', (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    tx = drag.ox + e.clientX - drag.x;
+    ty = drag.oy + e.clientY - drag.y;
+    clampPan();
+    apply();
+  });
+
+  const endPan = (e) => {
+    if (!drag) return;
+    drag = null;
+    wrap.classList.remove('panning');
+    try { wrap.releasePointerCapture(e.pointerId); } catch (_) {}
+  };
+  wrap.addEventListener('pointerup', endPan);
+  wrap.addEventListener('pointercancel', endPan);
+
+  wrap.addEventListener('dblclick', (e) => {
+    if (e.target.closest('.sp-zoom-controls')) return;
+    e.preventDefault();
+    setScale(1);
+  });
+
+  wrap.querySelector('[data-zoom="in"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setScale(scale * 1.25);
+  });
+  wrap.querySelector('[data-zoom="out"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setScale(scale / 1.25);
+  });
+  wrap.querySelector('[data-zoom="reset"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setScale(1);
+  });
+
+  img.addEventListener('load', () => {
+    clampPan();
+    apply();
+  });
+  apply();
 }
 
 async function loadStandaloneImage(id) {
