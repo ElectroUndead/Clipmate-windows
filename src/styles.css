@@ -2085,6 +2085,18 @@ html.preview-window #app {
   border-radius: 4px;
 }
 
+/* Keep the image visible while editing, but leave room for note/tags/folder. */
+.sp-edit-image-wrap {
+  flex: 0 0 auto;
+  min-height: 96px;
+  max-height: 240px;
+  margin-bottom: 2px;
+}
+
+.sp-edit-image-wrap .sp-image {
+  max-height: 220px;
+}
+
 .sp-image-loading {
   position: absolute;
   inset: 0;

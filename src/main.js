@@ -3385,7 +3385,12 @@ function renderStandalonePreviewCore() {
       <div class="standalone-preview">
         ${header}
         <div class="standalone-preview-body sp-edit-body">
-          ${isImage ? '' : `
+          ${isImage ? `
+            <div class="sp-image-wrap sp-edit-image-wrap">
+              <div class="sp-image-loading" id="sp-image-loading">${t('preview.loading')}</div>
+              <img class="sp-image" id="sp-image" alt="${escapeAttr(t('preview.imageAlt'))}" ${standaloneImageSrc ? `src="${escapeAttr(standaloneImageSrc)}"` : ''} style="${standaloneImageSrc ? '' : 'display:none'}" />
+            </div>
+          ` : `
             <label class="sp-field">
               <span class="sp-field-label">${t('preview.text')}</span>
               <textarea class="sp-input sp-textarea" id="sp-edit-content" spellcheck="false">${escapeHtml(draft.content)}</textarea>
@@ -3420,7 +3425,8 @@ function renderStandalonePreviewCore() {
       </div>
     `;
     bindStandalonePreviewEvents(item, isImage);
-    document.getElementById('sp-edit-content')?.focus();
+    if (isImage && !standaloneImageSrc) loadStandaloneImage(item.id);
+    (document.getElementById('sp-edit-content') || document.getElementById('sp-edit-note'))?.focus();
     return;
   }
 
