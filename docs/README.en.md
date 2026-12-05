@@ -48,7 +48,7 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **Sequence paste** — `Ctrl + left-click`, the ☑️ button on a card, the “Select all” button at the top, or a left-button sweep across cards mark clips; paste them with the `L` key or the global shortcut in history order. Repeat `Ctrl + click`, click ☑️ again, click “Select all” again, click an empty part of the list, or press `Esc` to clear the selection. Selected cards can also be dragged straight into a target field.
 - **Interface scale** — 90–150% in preferences; the window grows with the content, so text and buttons stay readable on a 34-inch monitor.
 - **Screenshots folder** — a custom path can be set in preferences; otherwise images are stored in the application data folder.
-- **Full-size dialogs** — “Note and tags” and the template fill-in dialog open inside the panel and scroll when long; copying from the preview window shows a “Copied” toast.
+- **Full-screen settings** — the settings window opens across the whole panel; the content scrolls while the “Save and apply” footer stays visible. Tall images are shown in full, without cropping.
 - **Image context menu** — a single “Copy image” action.
 - **Storage** — images are separate PNG files with thumbnails; the defaults are 200 clips, a 7-day lifetime, a 200 MB image cap and orphan-file cleanup.
 - **Background operation** — system tray icon, optional autostart and single instance.
