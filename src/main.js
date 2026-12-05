@@ -1968,7 +1968,7 @@ function renderBottomCard(item) {
     <div class="clip-card bottom-card ${isSelected ? 'selected' : ''}" data-id="${item.id}" draggable="true">
       <div class="card-content ${isImage ? 'image-content' : ''} ${hasMeta ? 'has-meta' : ''}">
         ${isImage ? `
-          <img class="card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
+          <img class="card-image" draggable="false" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
                onload="this.style.opacity=1" style="${cachedSrc ? 'opacity:1' : 'opacity:0.25;transition:opacity 0.2s'}" />
           <div class="card-image-placeholder" style="display:none">${icon('image')}</div>
@@ -2000,7 +2000,7 @@ function renderRightCard(item) {
     <div class="clip-card right-card ${isSelected ? 'selected' : ''}" data-id="${item.id}" draggable="true">
       <div class="right-card-main">
         ${isImage ? `
-          <img class="right-card-image" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
+          <img class="right-card-image" draggable="false" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
                onload="this.style.opacity=1" style="${cachedSrc ? 'opacity:1' : 'opacity:0.25;transition:opacity 0.2s'}" />
           <div class="right-card-image-placeholder" style="display:none;width:56px;height:56px;min-width:56px;align-items:center;justify-content:center;background:var(--card-bg);border-radius:6px;color:var(--text-tertiary);font-size:16px">${icon('image')}</div>
