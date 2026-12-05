@@ -3381,6 +3381,8 @@ function renderStandalonePreviewCore() {
     const draft = standaloneDraft;
     const folders = getAllFolders();
     if (draft.folder && !folders.includes(draft.folder)) folders.unshift(draft.folder);
+    const allTags = getAllTags();
+    const draftTags = new Set(draft.tags.split(',').map(tag => tag.trim().toLowerCase()).filter(Boolean));
     root.innerHTML = `
       <div class="standalone-preview">
         ${header}
@@ -3399,6 +3401,11 @@ function renderStandalonePreviewCore() {
             <span class="sp-field-label">${t('preview.tags')}</span>
             <input class="sp-input" id="sp-edit-tags" type="text" spellcheck="false" value="${escapeAttr(draft.tags)}" placeholder="${escapeAttr(t('preview.tagsHint'))}" />
           </label>
+          ${allTags.length ? `
+            <div class="sp-tag-picker" id="sp-tag-picker">
+              ${allTags.map(tag => `<button type="button" class="sp-tag-chip${draftTags.has(tag.toLowerCase()) ? ' selected' : ''}" data-sp-tag="${escapeAttr(tag)}">${escapeHtml(tag)}</button>`).join('')}
+            </div>
+          ` : ''}
           <label class="sp-field">
             <span class="sp-field-label">${t('preview.folder')}</span>
             <select class="sp-input sp-select" id="sp-edit-folder-select">
@@ -3557,6 +3564,29 @@ function bindStandalonePreviewEvents(item = null, isImage = false) {
     const isNew = folderSelect.value === '__new__';
     if (field) field.style.display = isNew ? 'flex' : 'none';
     if (isNew) input?.focus();
+  });
+
+  const tagsInput = document.getElementById('sp-edit-tags');
+  const syncTagChips = () => {
+    if (!tagsInput) return;
+    const active = new Set(tagsInput.value.split(',').map(tag => tag.trim().toLowerCase()).filter(Boolean));
+    document.querySelectorAll('.sp-tag-chip').forEach(chip => {
+      chip.classList.toggle('selected', active.has((chip.dataset.spTag || '').toLowerCase()));
+    });
+  };
+  tagsInput?.addEventListener('input', syncTagChips);
+  document.getElementById('sp-tag-picker')?.addEventListener('click', (e) => {
+    const chip = e.target.closest?.('.sp-tag-chip');
+    if (!chip || !tagsInput) return;
+    e.preventDefault();
+    const tag = chip.dataset.spTag || '';
+    const tags = tagsInput.value.split(',').map(t => t.trim()).filter(Boolean);
+    const index = tags.findIndex(t => t.toLowerCase() === tag.toLowerCase());
+    if (index >= 0) tags.splice(index, 1);
+    else tags.push(tag);
+    tagsInput.value = tags.join(', ');
+    syncTagChips();
+    tagsInput.focus();
   });
 
   document.getElementById('sp-copy')?.addEventListener('click', async () => {
