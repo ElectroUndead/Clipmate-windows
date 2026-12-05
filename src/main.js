@@ -156,6 +156,8 @@ const I18N = {
     'settings.slotKeys': 'Слоты закреплённых',
     'settings.keyDesc': 'Клавиша или сочетание',
     'settings.keysDesc': 'Список клавиш через запятую',
+    'settings.addKey': 'Добавить клавишу',
+    'settings.keyRemove': 'Убрать клавишу',
     'settings.recording': 'Нажмите сочетание…',
     'settings.shortcutUnset': 'Не задано',
     'settings.about': 'О программе',
@@ -339,6 +341,8 @@ const I18N = {
     'settings.slotKeys': 'Pinned slots',
     'settings.keyDesc': 'Key or shortcut',
     'settings.keysDesc': 'Comma-separated keys',
+    'settings.addKey': 'Add key',
+    'settings.keyRemove': 'Remove key',
     'settings.recording': 'Press a key combination…',
     'settings.shortcutUnset': 'Not set',
     'settings.about': 'About',
@@ -2187,16 +2191,23 @@ function renderSettings() {
             </div>
           `).join('')}
           ${[
-            ['prevKeys', 'settings.prevKeys', 'setting-prev-keys'],
-            ['nextKeys', 'settings.nextKeys', 'setting-next-keys'],
-            ['slotKeys', 'settings.slotKeys', 'setting-slot-keys'],
-          ].map(([field, labelKey, id]) => `
-            <div class="settings-row settings-field-row">
+            ['prevKeys', 'settings.prevKeys', 'prev'],
+            ['nextKeys', 'settings.nextKeys', 'next'],
+            ['slotKeys', 'settings.slotKeys', 'slot'],
+          ].map(([field, labelKey, target]) => `
+            <div class="settings-row settings-field-row key-list-row">
               <span class="settings-label">${t(labelKey)}</span>
-              <div class="screenshots-dir-controls">
-                <input class="settings-input" id="${id}" type="text" spellcheck="false"
-                       value="${escapeAttr(settings[field])}"
-                       placeholder="${escapeAttr(t('settings.keysDesc'))}" />
+              <div class="key-list-editor" data-key-list="${field}">
+                ${keyList(settings[field]).map((key, index) => `
+                  <span class="key-chip">
+                    <span class="key-chip-label">${escapeHtml(keyDisplay(key))}</span>
+                    <button type="button" class="key-chip-remove" data-key-remove="${target}" data-key-index="${index}"
+                            title="${escapeAttr(t('settings.keyRemove'))}" aria-label="${escapeAttr(t('settings.keyRemove'))}">×</button>
+                  </span>
+                `).join('')}
+                <button type="button" class="shortcut-recorder key-list-add ${recordingTarget === `${target}-add` ? 'recording' : ''}" id="recorder-${target}-add">
+                  ${recordingTarget === `${target}-add` ? (recordingKeys || t('settings.recording')) : `+ ${t('settings.addKey')}`}
+                </button>
               </div>
             </div>
           `).join('')}
@@ -3051,19 +3062,20 @@ function bindSettingsEvents() {
   document.getElementById('recorder-toggle')?.addEventListener('click', () => startRecording('toggle'));
   document.getElementById('recorder-settings')?.addEventListener('click', () => startRecording('settings'));
   document.getElementById('recorder-sequence')?.addEventListener('click', () => startRecording('sequence'));
-  for (const target of ['settings-alt', 'paste', 'preview', 'edit', 'sequence-local', 'close']) {
+  for (const target of ['settings-alt', 'paste', 'preview', 'edit', 'sequence-local', 'close', 'prev-add', 'next-add', 'slot-add']) {
     document.getElementById(`recorder-${target}`)?.addEventListener('click', () => startRecording(target));
   }
-  const keyInputs = [
-    ['setting-prev-keys', 'prevKeys'],
-    ['setting-next-keys', 'nextKeys'],
-    ['setting-slot-keys', 'slotKeys'],
-  ];
-  for (const [id, field] of keyInputs) {
-    document.getElementById(id)?.addEventListener('input', (e) => {
-      settings[field] = e.target.value;
+  const listFields = { prev: 'prevKeys', next: 'nextKeys', slot: 'slotKeys' };
+  document.querySelectorAll('.key-chip-remove').forEach(button => {
+    button.addEventListener('click', () => {
+      const field = listFields[button.dataset.keyRemove];
+      if (!field) return;
+      const keys = keyList(settings[field]);
+      keys.splice(Number(button.dataset.keyIndex), 1);
+      settings[field] = keys.join(',');
+      render();
     });
-  }
+  });
 
   if (recordingTarget) {
     const handler = (e) => {
@@ -3094,8 +3106,20 @@ function bindSettingsEvents() {
           'sequence-local': 'sequenceLocalKey',
           close: 'closeKey',
         };
-        const field = recorderFields[recordingTarget];
-        if (field) settings[field] = acc;
+        const listRecorderFields = {
+          'prev-add': 'prevKeys',
+          'next-add': 'nextKeys',
+          'slot-add': 'slotKeys',
+        };
+        const listField = listRecorderFields[recordingTarget];
+        if (listField) {
+          const keys = keyList(settings[listField]);
+          if (!keys.some(key => key.toLowerCase() === acc.toLowerCase())) keys.push(acc);
+          settings[listField] = keys.slice(-(listField === 'slotKeys' ? 9 : 4)).join(',');
+        } else {
+          const field = recorderFields[recordingTarget];
+          if (field) settings[field] = acc;
+        }
         recordingTarget = null;
         recordingKeys = '';
       }
