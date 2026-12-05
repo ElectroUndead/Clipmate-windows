@@ -2693,6 +2693,22 @@ function setupDelegatedEvents() {
       return;
     }
     const id = Number(card.dataset.id);
+    // Clicking an already marked card clears it, so the same gesture works in
+    // both directions without reaching for the checkbox or Ctrl.
+    if (multiSelected.has(id)) {
+      multiSelected.delete(id);
+      if (selectedId === id) selectedId = null;
+      syncKeepOpen();
+      render();
+      return;
+    }
+    // A second click on the single highlighted card drops that highlight.
+    if (selectedId === id) {
+      selectedId = null;
+      card.classList.remove('selected');
+      focusMainView();
+      return;
+    }
     // Ctrl+click adds/removes the clip from the paste sequence without
     // replacing the current single selection.
     if (e.ctrlKey || e.metaKey) {
