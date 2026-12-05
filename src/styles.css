@@ -653,7 +653,9 @@ html, body {
   justify-content: center;
   padding: 0;
   box-sizing: border-box;
-  animation: fadeIn 0.15s ease;
+  /* Settings should replace the panel instantly; a fade here made the whole
+     layout look like it jumped while the header and scrollbar settled. */
+  animation: none;
 }
 
 @keyframes fadeIn {
@@ -687,7 +689,10 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  min-height: 38px;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 16px;
   border-bottom: 0.5px solid var(--card-border);
   flex-shrink: 0;
 }
@@ -695,17 +700,27 @@ html, body {
 .settings-title { font-size: 15px; font-weight: 600; }
 
 .settings-close {
+  /* Keep the settings close button exactly over the main top-bar close:
+     same 6px/11px inset and the same 4px/6px button box. Fixed positioning
+     avoids the settings header height changing its screen position. */
+  position: fixed;
+  top: 6px;
+  right: 11px;
+  z-index: 1001;
   background: none; border: none;
   color: var(--text-secondary); cursor: pointer;
-  font-size: 16px; padding: 4px;
+  font-size: 15px; padding: 4px 6px;
   border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 .settings-close:hover { color: var(--text-primary); background: var(--surface); }
 
 .settings-content {
   flex: 1;
   overflow-y: auto;
+  /* Reserve the thin scrollbar so opening Settings does not shift content
+     horizontally when the scrollbar appears. */
+  scrollbar-gutter: stable;
   padding: 14px 16px;
   min-height: 0;
 }
