@@ -318,7 +318,7 @@ html, body {
   position: relative;
 }
 
-.clip-card[draggable="true"] { cursor: grab; }
+.clip-card[draggable="true"] { cursor: grab; touch-action: none; }
 .clip-card[draggable="true"]:active { cursor: grabbing; }
 .clip-card.drag-source { opacity: 0.65; box-shadow: 0 0 0 2px var(--accent); }
 #app.drag-selecting,
@@ -1618,6 +1618,38 @@ html, body {
   letter-spacing: 0.6px;
   margin-bottom: 6px;
 }
+
+.edit-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.edit-label-row .edit-label { margin-bottom: 0; }
+
+.edit-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0.5px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.edit-copy-btn:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.edit-copy-btn .icon { width: 13px; height: 13px; }
 
 .edit-textarea {
   width: 100%;

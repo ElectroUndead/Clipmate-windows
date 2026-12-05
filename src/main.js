@@ -1127,9 +1127,13 @@ function applyDragSelection(x, y) {
 
 function finishDragSelect() {
   if (!dragSelect) return;
+  const app = document.getElementById('app');
+  if (dragSelect.captured && app) {
+    try { app.releasePointerCapture(dragSelect.pointerId); } catch (e) { /* already released */ }
+  }
   const wasActive = dragSelect.active;
   dragSelect = null;
-  document.getElementById('app')?.classList.remove('drag-selecting');
+  app?.classList.remove('drag-selecting');
   if (!wasActive) return;
   // The click that follows a drag would otherwise select a single card.
   suppressCardClickUntil = performance.now() + 500;
@@ -2269,7 +2273,10 @@ function renderEditDialog() {
 
           ${item.content.type === 'text' ? `
           <div class="edit-field">
-            <label class="edit-label" for="edit-content">${t(getContentType(item) === 'link' ? 'edit.url' : 'edit.content')}</label>
+            <div class="edit-label-row">
+              <label class="edit-label" for="edit-content">${t(getContentType(item) === 'link' ? 'edit.url' : 'edit.content')}</label>
+              <button type="button" class="edit-copy-btn" id="edit-content-copy" title="${escapeAttr(t('card.copy'))}" aria-label="${escapeAttr(t('card.copy'))}">${icon('clipboard')}</button>
+            </div>
             <textarea id="edit-content" class="edit-textarea" placeholder="${escapeAttr(t('edit.notePlaceholder'))}">${escapeHtml(editDialog.content)}</textarea>
           </div>
           ` : ''}
@@ -2549,19 +2556,22 @@ function setupDelegatedEvents() {
       startId: id,
       startX: e.clientX,
       startY: e.clientY,
+      pointerId: e.pointerId,
+      captured: false,
       base: additive ? new Set(multiSelected) : new Set(),
       additive,
       wasSelected: multiSelected.has(id),
       moved: false,
       active: false,
     };
-    // Native drag suppresses the pointermove stream, so an unselected card
-    // must not start one while the user is sweeping across the list.
-    if (!dragSelect.wasSelected) e.preventDefault();
+    // Native drag suppresses the pointermove stream, so a card that is not
+    // being dragged out (unselected, or an additive sweep) must not start one.
+    if (!dragSelect.wasSelected || dragSelect.additive) e.preventDefault();
   });
 
   window.addEventListener('pointermove', (e) => {
     if (!dragSelect) return;
+    if (dragSelect.pointerId !== undefined && e.pointerId !== dragSelect.pointerId) return;
     if ((e.buttons & 1) === 0) {
       finishDragSelect();
       return;
@@ -2569,10 +2579,15 @@ function setupDelegatedEvents() {
     if (!dragSelect.moved) {
       const dx = e.clientX - dragSelect.startX;
       const dy = e.clientY - dragSelect.startY;
-      if (dx * dx + dy * dy < 25) return;
+      // 4 px is enough to tell a sweep from a click, without feeling sticky.
+      if (dx * dx + dy * dy < 16) return;
       dragSelect.moved = true;
       dragSelect.active = true;
       app.classList.add('drag-selecting');
+      try {
+        app.setPointerCapture(dragSelect.pointerId);
+        dragSelect.captured = true;
+      } catch (err) { /* pointer capture is best-effort */ }
     }
     applyDragSelection(e.clientX, e.clientY);
   });
@@ -2588,7 +2603,7 @@ function setupDelegatedEvents() {
       e.preventDefault();
       return;
     }
-    if (dragSelect && !dragSelect.wasSelected) {
+    if (dragSelect && (!dragSelect.wasSelected || dragSelect.additive)) {
       e.preventDefault();
       dragSelect.moved = true;
       dragSelect.active = true;
@@ -2809,6 +2824,10 @@ function bindEditEvents() {
   if (content) {
     content.addEventListener('input', (e) => { editDialog.content = e.target.value; });
   }
+  document.getElementById('edit-content-copy')?.addEventListener('click', () => {
+    const field = document.getElementById('edit-content');
+    if (field) handleCopyText(field.value);
+  });
 
   const folderInput = document.getElementById('edit-folder');
   if (folderInput) {
