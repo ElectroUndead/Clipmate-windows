@@ -608,10 +608,16 @@ let monitorList = []; // список мониторов для настроек
 let dialogWindowExpanded = false;
 let templateDialog = null; // { id, text, fields: [] }
 let multiSelected = new Set();
-let dragSelect = null; // { startId, startX, startY, base, additive, wasSelected, moved, active }
+let dragSelect = null; // { startId, startX, startY, base, additive, ctrlOrMeta, moved, active, restoreDraggableId }
+let pendingTap = null; // { id, pointerId, startX, startY, ctrlOrMeta }
+let handledTap = null; // { id, until }
+let blockedCardDragId = null;
 let isDraggingOut = false;
 let pendingHistoryRender = false;
 let suppressCardClickUntil = 0;
+
+const CARD_CLICK_MOVE_THRESHOLD_SQ = 64; // 8 px click tolerance before sweep-selection starts
+const CARD_INTERACTIVE_SELECTOR = '.card-action-btn, .tag-pill.clickable, .folder-badge.clickable';
 
 // Предпросмотр теперь живёт внутри обычной панели: разворачивать всё окно
 // больше не нужно, иначе вокруг маленькой модалки остаётся чёрный экран.
@@ -821,7 +827,7 @@ function canRenderMainList() {
 }
 
 function flushPendingHistoryRender() {
-  if (!pendingHistoryRender || isDraggingOut || dragSelect?.active || !canRenderMainList()) return;
+  if (!pendingHistoryRender || isDraggingOut || dragSelect || pendingTap || !canRenderMainList()) return;
   pendingHistoryRender = false;
   render();
 }
@@ -842,7 +848,7 @@ async function refreshHistory() {
     // editor and the focused button in dialogs. Overlays re-render on close,
     // so defer the list update until then.
     if (changed && canRenderMainList()) {
-      if (dragSelect?.active || isDraggingOut) pendingHistoryRender = true;
+      if (dragSelect || pendingTap || isDraggingOut) pendingHistoryRender = true;
       else render();
     }
   } catch (e) {
@@ -1150,24 +1156,89 @@ function applyDragSelection(x, y) {
   }
 }
 
-function finishDragSelect() {
-  if (!dragSelect) return;
-  const app = document.getElementById('app');
-  if (dragSelect.captured && app) {
-    try { app.releasePointerCapture(dragSelect.pointerId); } catch (e) { /* already released */ }
+function syncCardDraggable(id) {
+  if (id === null || id === undefined) return;
+  const card = document.querySelector(`.clip-card[data-id="${id}"]`);
+  if (card) card.draggable = multiSelected.has(id);
+}
+
+function isEventOnCard(e, id) {
+  const card = document.querySelector(`.clip-card[data-id="${id}"]`);
+  if (!card) return false;
+  if (e?.target?.closest?.(CARD_INTERACTIVE_SELECTOR)) return false;
+  const targetCard = e?.target?.closest?.('.clip-card');
+  if (targetCard && Number(targetCard.dataset.id) === id) return true;
+  if (typeof e?.clientX === 'number' && typeof e?.clientY === 'number') {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el?.closest?.(CARD_INTERACTIVE_SELECTOR)) return false;
+    const hitCard = el?.closest?.('.clip-card');
+    if (hitCard) return Number(hitCard.dataset.id) === id;
+    const rect = card.getBoundingClientRect();
+    return e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
   }
-  const wasActive = dragSelect.active;
+  return false;
+}
+
+function handleCardSelectionTap(id, { ctrlKey = false, metaKey = false } = {}) {
+  const card = document.querySelector(`.clip-card[data-id="${id}"]`);
+  if (!card) return;
+  // Clicking an already marked card clears it, so the same gesture works in
+  // both directions without reaching for the checkbox or Ctrl.
+  if (multiSelected.has(id)) {
+    multiSelected.delete(id);
+    if (selectedId === id) selectedId = null;
+    syncKeepOpen();
+    render();
+    focusMainView();
+    return;
+  }
+  // A second click on the single highlighted card drops that highlight.
+  if (selectedId === id && !ctrlKey && !metaKey) {
+    selectedId = null;
+    card.classList.remove('selected');
+    focusMainView();
+    return;
+  }
+  // Ctrl+click adds/removes the clip from the paste sequence without
+  // replacing the current single selection.
+  if (ctrlKey || metaKey) {
+    toggleMultiSelect(id);
+    focusMainView();
+    return;
+  }
+  document.querySelectorAll('.clip-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  selectedId = id;
+  focusMainView();
+}
+
+function finishDragSelect(e = null) {
+  const ds = dragSelect;
+  if (!ds) return;
+  const app = document.getElementById('app');
+  if (ds.captured && app) {
+    try { app.releasePointerCapture(ds.pointerId); } catch (err) { /* already released */ }
+  }
   dragSelect = null;
   app?.classList.remove('drag-selecting');
-  if (!wasActive) {
+  if (ds.restoreDraggableId !== null && ds.restoreDraggableId !== undefined) {
+    syncCardDraggable(ds.restoreDraggableId);
+  }
+  if (!ds.active) {
+    if (e?.type === 'pointerup' && e.button === 0 && !isDraggingOut && isEventOnCard(e, ds.startId)) {
+      handleCardSelectionTap(ds.startId, { ctrlKey: e.ctrlKey || ds.ctrlOrMeta, metaKey: e.metaKey });
+      handledTap = { id: ds.startId, until: performance.now() + 300 };
+    }
     flushPendingHistoryRender();
     return;
   }
-  // The click that follows a drag would otherwise select a single card.
-  suppressCardClickUntil = performance.now() + 500;
+  // Suppress only the trailing click synthesized right after a sweep-drag.
+  suppressCardClickUntil = performance.now() + 120;
+  if (multiSelected.has(ds.startId)) selectedId = ds.startId;
   pendingHistoryRender = false;
   syncKeepOpen();
   render();
+  focusMainView();
 }
 
 function getSequenceText(ids) {
@@ -1827,6 +1898,7 @@ function updateCardChrome(card, item) {
   card.classList.toggle('selected', item.id === selectedId);
   const inSequence = multiSelected.has(item.id);
   card.classList.toggle('multi-selected', inSequence);
+  card.draggable = inSequence && !dragSelect?.active;
 
   const sequenceBtn = card.querySelector('.card-action-btn[data-action="multiselect"]');
   if (sequenceBtn) {
@@ -1981,6 +2053,7 @@ function cardActionButtons(item) {
 function renderBottomCard(item) {
   const type = getContentType(item);
   const isSelected = selectedId === item.id;
+  const inSequence = multiSelected.has(item.id);
   const content = item.content;
   const isImage = content.type === 'image';
   const cachedSrc = isImage ? getCachedThumb(item.id) : '';
@@ -1988,7 +2061,7 @@ function renderBottomCard(item) {
   const slot = pinnedSlot(item);
 
   return `
-    <div class="clip-card bottom-card ${isSelected ? 'selected' : ''}" data-id="${item.id}" draggable="true">
+    <div class="clip-card bottom-card ${isSelected ? 'selected' : ''} ${inSequence ? 'multi-selected' : ''}" data-id="${item.id}" draggable="${inSequence ? 'true' : 'false'}">
       <div class="card-content ${isImage ? 'image-content' : ''} ${hasMeta ? 'has-meta' : ''}">
         ${isImage ? `
           <img class="card-image" draggable="false" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
@@ -2014,13 +2087,14 @@ function renderBottomCard(item) {
 function renderRightCard(item) {
   const type = getContentType(item);
   const isSelected = selectedId === item.id;
+  const inSequence = multiSelected.has(item.id);
   const content = item.content;
   const isImage = content.type === 'image';
   const cachedSrc = isImage ? getCachedThumb(item.id) : '';
   const slot = pinnedSlot(item);
 
   return `
-    <div class="clip-card right-card ${isSelected ? 'selected' : ''}" data-id="${item.id}" draggable="true">
+    <div class="clip-card right-card ${isSelected ? 'selected' : ''} ${inSequence ? 'multi-selected' : ''}" data-id="${item.id}" draggable="${inSequence ? 'true' : 'false'}">
       <div class="right-card-main">
         ${isImage ? `
           <img class="right-card-image" draggable="false" ${cachedSrc ? `src="${cachedSrc}"` : `data-image-id="${item.id}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"`} alt="${escapeAttr(t('preview.imageAlt'))}"
@@ -2573,21 +2647,42 @@ function setupDelegatedEvents() {
   if (!app || app.dataset.delegated === '1') return;
   app.dataset.delegated = '1';
 
-  // Plain left-button drag selects the cards under the pointer. Dragging an
-  // already selected card uses the native drag payload for drag-out without
-  // entering sweep-selection or capturing the pointer.
+  // Plain left-button drag on unselected cards sweeps to select; dragging an
+  // already marked card uses native drag-out. Taps are resolved on pointerup
+  // as well as click so an inactive WebView2 window never drops the first click.
   app.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     suppressCardClickUntil = 0;
+    handledTap = null;
+    pendingTap = null;
+    if (blockedCardDragId !== null) {
+      syncCardDraggable(blockedCardDragId);
+      blockedCardDragId = null;
+    }
     const card = e.target.closest?.('.clip-card');
-    if (!card || e.target.closest?.('.card-action-btn')) return;
+    if (!card) return;
     const id = Number(card.dataset.id);
     if (Number.isNaN(id)) return;
-    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
-    if (multiSelected.has(id) && !additive) {
+    if (e.target.closest?.(CARD_INTERACTIVE_SELECTOR)) {
+      blockedCardDragId = id;
+      card.draggable = false;
       dragSelect = null;
       return;
     }
+    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    if (multiSelected.has(id) && !additive) {
+      dragSelect = null;
+      pendingTap = {
+        id,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        ctrlOrMeta: e.ctrlKey || e.metaKey,
+      };
+      return;
+    }
+    const restoreDraggableId = multiSelected.has(id) ? id : null;
+    if (restoreDraggableId !== null) card.draggable = false;
     dragSelect = {
       startId: id,
       startX: e.clientX,
@@ -2596,27 +2691,29 @@ function setupDelegatedEvents() {
       captured: false,
       base: additive ? new Set(multiSelected) : new Set(),
       additive,
-      wasSelected: false,
+      ctrlOrMeta: e.ctrlKey || e.metaKey,
       moved: false,
       active: false,
+      restoreDraggableId,
     };
-    // Native drag suppresses the pointermove stream, so a card that is
-    // starting a sweep-selection must not initiate native drag.
-    e.preventDefault();
   });
 
   window.addEventListener('pointermove', (e) => {
+    if (pendingTap && (pendingTap.pointerId === undefined || e.pointerId === pendingTap.pointerId)) {
+      const dx = e.clientX - pendingTap.startX;
+      const dy = e.clientY - pendingTap.startY;
+      if (dx * dx + dy * dy >= CARD_CLICK_MOVE_THRESHOLD_SQ) pendingTap = null;
+    }
     if (!dragSelect) return;
     if (dragSelect.pointerId !== undefined && e.pointerId !== dragSelect.pointerId) return;
     if ((e.buttons & 1) === 0) {
-      finishDragSelect();
+      finishDragSelect(e);
       return;
     }
     if (!dragSelect.moved) {
       const dx = e.clientX - dragSelect.startX;
       const dy = e.clientY - dragSelect.startY;
-      // 4 px is enough to tell a sweep from a click, without feeling sticky.
-      if (dx * dx + dy * dy < 16) return;
+      if (dx * dx + dy * dy < CARD_CLICK_MOVE_THRESHOLD_SQ) return;
       dragSelect.moved = true;
       dragSelect.active = true;
       app.classList.add('drag-selecting');
@@ -2628,34 +2725,50 @@ function setupDelegatedEvents() {
     applyDragSelection(e.clientX, e.clientY);
   });
 
-  window.addEventListener('pointerup', finishDragSelect);
-  window.addEventListener('pointercancel', finishDragSelect);
-  window.addEventListener('blur', finishDragSelect);
+  const handlePointerEnd = (e) => {
+    if (blockedCardDragId !== null) {
+      syncCardDraggable(blockedCardDragId);
+      blockedCardDragId = null;
+    }
+    if (pendingTap && (e.type !== 'pointerup' && e.type !== 'pointercancel'
+        || pendingTap.pointerId === undefined || e.pointerId === pendingTap.pointerId)) {
+      const tap = pendingTap;
+      pendingTap = null;
+      if (e.type === 'pointerup' && e.button === 0 && !isDraggingOut) {
+        const dx = e.clientX - tap.startX;
+        const dy = e.clientY - tap.startY;
+        if (dx * dx + dy * dy < CARD_CLICK_MOVE_THRESHOLD_SQ && isEventOnCard(e, tap.id)) {
+          handleCardSelectionTap(tap.id, { ctrlKey: e.ctrlKey || tap.ctrlOrMeta, metaKey: e.metaKey });
+          handledTap = { id: tap.id, until: performance.now() + 300 };
+        }
+      }
+      flushPendingHistoryRender();
+    }
+    finishDragSelect(e);
+  };
+
+  window.addEventListener('pointerup', handlePointerEnd);
+  window.addEventListener('pointercancel', handlePointerEnd);
+  window.addEventListener('blur', handlePointerEnd);
 
   // Dragging a card out puts its text (or the whole selected sequence) into
   // the OS drag payload so it can be dropped straight into a text field.
   app.addEventListener('dragstart', (e) => {
     const source = e.target.closest?.('.clip-card');
-    if (!source || e.target.closest?.('.card-action-btn')) {
+    if (!source || blockedCardDragId !== null || e.target.closest?.(CARD_INTERACTIVE_SELECTOR)) {
       e.preventDefault();
       return;
     }
-    if (dragSelect && (!dragSelect.wasSelected || dragSelect.additive)) {
+    if (dragSelect) {
       e.preventDefault();
-      dragSelect.moved = true;
-      dragSelect.active = true;
-      app.classList.add('drag-selecting');
-      if (!dragSelect.captured && dragSelect.pointerId !== undefined) {
-        try {
-          app.setPointerCapture(dragSelect.pointerId);
-          dragSelect.captured = true;
-        } catch (err) { /* pointer capture is best-effort */ }
-      }
-      applyDragSelection(e.clientX, e.clientY);
       return;
     }
     const id = Number(source.dataset.id);
-    if (Number.isNaN(id)) return;
+    if (Number.isNaN(id) || !multiSelected.has(id)) {
+      e.preventDefault();
+      return;
+    }
+    pendingTap = null;
     const text = sequenceTextForDrag(id);
     if (!text) { e.preventDefault(); return; }
     const dt = e.dataTransfer;
@@ -2671,7 +2784,12 @@ function setupDelegatedEvents() {
   app.addEventListener('dragend', (e) => {
     e.target.closest?.('.clip-card')?.classList.remove('drag-source');
     isDraggingOut = false;
+    pendingTap = null;
     dragSelect = null;
+    if (blockedCardDragId !== null) {
+      syncCardDraggable(blockedCardDragId);
+      blockedCardDragId = null;
+    }
     app.classList.remove('drag-selecting');
     syncKeepOpen();
     flushPendingHistoryRender();
@@ -2739,32 +2857,12 @@ function setupDelegatedEvents() {
       return;
     }
     const id = Number(card.dataset.id);
-    // Clicking an already marked card clears it, so the same gesture works in
-    // both directions without reaching for the checkbox or Ctrl.
-    if (multiSelected.has(id)) {
-      multiSelected.delete(id);
-      if (selectedId === id) selectedId = null;
-      syncKeepOpen();
-      render();
+    if (handledTap && handledTap.id === id && performance.now() < handledTap.until) {
+      handledTap = null;
       return;
     }
-    // A second click on the single highlighted card drops that highlight.
-    if (selectedId === id) {
-      selectedId = null;
-      card.classList.remove('selected');
-      focusMainView();
-      return;
-    }
-    // Ctrl+click adds/removes the clip from the paste sequence without
-    // replacing the current single selection.
-    if (e.ctrlKey || e.metaKey) {
-      toggleMultiSelect(id);
-      return;
-    }
-    document.querySelectorAll('.clip-card').forEach(c => c.classList.remove('selected'));
-    card.classList.add('selected');
-    selectedId = id;
-    focusMainView();
+    handledTap = null;
+    handleCardSelectionTap(id, { ctrlKey: e.ctrlKey, metaKey: e.metaKey });
   });
 
   app.addEventListener('pointerover', (e) => {

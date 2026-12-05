@@ -349,8 +349,8 @@ html, body {
 
 .bottom-card.selected {
   background: var(--card-selected);
-  border-color: rgba(99,102,241,0.45);
-  box-shadow: 0 4px 20px rgba(99,102,241,0.12);
+  border-color: rgba(99,102,241,0.85);
+  box-shadow: 0 0 0 1px rgba(99,102,241,0.5), 0 4px 20px rgba(99,102,241,0.16);
 }
 
 /* 右侧模式卡片 */
@@ -376,8 +376,8 @@ html, body {
 
 .right-card.selected {
   background: var(--card-selected);
-  border-color: rgba(99,102,241,0.45);
-  box-shadow: 0 2px 14px rgba(99,102,241,0.1);
+  border-color: rgba(99,102,241,0.85);
+  box-shadow: 0 0 0 1px rgba(99,102,241,0.5), 0 2px 14px rgba(99,102,241,0.16);
 }
 
 /* 卡片内容 */
