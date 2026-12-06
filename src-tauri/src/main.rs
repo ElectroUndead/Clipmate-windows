@@ -231,6 +231,7 @@ fn main() {
             let app_handle = app.handle().clone();
 
             commands::start_foreground_tracker(app_handle.clone());
+            commands::start_dock_bounds_watcher(app_handle.clone());
 
             // 设置窗口位置
             if let Some(window) = app.get_webview_window("main") {

@@ -35,31 +35,145 @@ pub fn register_sequence_shortcut(app: &AppHandle, shortcut: &str) -> bool {
     }
 }
 
-/// Returns the Windows taskbar height in physical pixels (fallback 48 * dpi_scale).
-#[cfg(target_os = "windows")]
-fn taskbar_height_px(dpi_scale: f64) -> i32 {
-    use windows::Win32::Foundation::RECT;
-    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect};
-    let fallback = (48.0 * dpi_scale).round() as i32;
-    let hwnd = unsafe { FindWindowW(windows::core::w!("Shell_TrayWnd"), None) };
-    if let Ok(hwnd) = hwnd {
-        if !hwnd.0.is_null() {
-            let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-            if unsafe { GetWindowRect(hwnd, &mut r) }.is_ok() {
-                let h = r.bottom - r.top;
-                if (24..=160).contains(&h) {
-                    return h;
-                }
-            }
-        }
+/// Pure geometry check: returns `Some(r_top)` if a topmost bottom bar/dock
+/// with rect `(r_left, r_top, r_right, r_bottom)` sits at the bottom edge of
+/// the monitor (`full_bottom`) and horizontally overlaps the ClipMate strip
+/// `[panel_left, panel_right]`.
+pub(crate) fn dock_bar_top_if_blocking(
+    r_left: i32,
+    r_top: i32,
+    r_right: i32,
+    r_bottom: i32,
+    full_bottom: i32,
+    work_top: i32,
+    panel_left: i32,
+    panel_right: i32,
+) -> Option<i32> {
+    let w = r_right - r_left;
+    let h = r_bottom - r_top;
+    if w < 30 || !(20..=260).contains(&h) {
+        return None;
     }
-    fallback
+    // Must touch or overhang the bottom edge of the monitor (ignores popups floating above the bar).
+    if r_bottom < full_bottom - 24 || r_bottom > full_bottom + 64 {
+        return None;
+    }
+    // Ignore auto-hidden bars parked at the very bottom (e.g. 2px strip) or absurdly tall bars.
+    if r_top >= full_bottom - 8 || r_top <= work_top + 200 {
+        return None;
+    }
+    // Must overlap the ClipMate panel horizontally.
+    if r_left >= panel_right || r_right <= panel_left {
+        return None;
+    }
+    Some(r_top)
 }
 
-/// Рабочая область и масштаб монитора, выбранного в настройках (None = основной).
-/// Если панель задач скрывается автоматически (work_area совпадает с полным экраном),
-/// оставляет снизу место под трейбар, чтобы alwaysOnTop-панель не перекрывала его.
-fn selected_monitor_work_area_and_scale(app: &AppHandle) -> ((i32, i32, i32, i32), f64) {
+/// Scans visible topmost bottom docks / traybars (standard Windows taskbar as
+/// well as third-party floating bars such as RustyFiles) overlapping the
+/// horizontal strip `[panel_left, panel_right]` and returns the lowest usable
+/// bottom Y coordinate for the ClipMate panel.
+fn effective_bottom_for_strip(
+    work_bottom: i32,
+    full_bottom: i32,
+    work_top: i32,
+    panel_left: i32,
+    panel_right: i32,
+) -> i32 {
+    let mut eff_bottom = work_bottom;
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
+        use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            EnumWindows, GetClassNameW, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId,
+            IsWindowVisible, GWL_EXSTYLE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+        };
+
+        struct ScanCtx {
+            own_pid: u32,
+            full_bottom: i32,
+            work_top: i32,
+            panel_left: i32,
+            panel_right: i32,
+            min_top: i32,
+        }
+
+        unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            let ctx = &mut *(lparam.0 as *mut ScanCtx);
+            if !IsWindowVisible(hwnd).as_bool() {
+                return BOOL(1);
+            }
+            let mut pid: u32 = 0;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid == 0 || pid == ctx.own_pid {
+                return BOOL(1);
+            }
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            let is_topmost = (ex & WS_EX_TOPMOST.0 as i32) != 0;
+            if !is_topmost {
+                return BOOL(1);
+            }
+            let is_toolwin = (ex & WS_EX_TOOLWINDOW.0 as i32) != 0;
+            if !is_toolwin {
+                let mut cls = [0u16; 64];
+                let len = GetClassNameW(hwnd, &mut cls) as usize;
+                let cls_name = String::from_utf16_lossy(&cls[..len]);
+                if cls_name != "Shell_TrayWnd" && cls_name != "Shell_SecondaryTrayWnd" {
+                    return BOOL(1);
+                }
+            }
+            let mut cloaked: u32 = 0;
+            let _ = DwmGetWindowAttribute(
+                hwnd,
+                DWMWA_CLOAKED,
+                &mut cloaked as *mut _ as *mut _,
+                std::mem::size_of::<u32>() as u32,
+            );
+            if cloaked != 0 {
+                return BOOL(1);
+            }
+            let mut r = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            if GetWindowRect(hwnd, &mut r).is_ok() {
+                if let Some(bar_top) = dock_bar_top_if_blocking(
+                    r.left,
+                    r.top,
+                    r.right,
+                    r.bottom,
+                    ctx.full_bottom,
+                    ctx.work_top,
+                    ctx.panel_left,
+                    ctx.panel_right,
+                ) {
+                    if bar_top < ctx.min_top {
+                        ctx.min_top = bar_top;
+                    }
+                }
+            }
+            BOOL(1)
+        }
+
+        let mut ctx = ScanCtx {
+            own_pid: std::process::id(),
+            full_bottom,
+            work_top,
+            panel_left,
+            panel_right,
+            min_top: eff_bottom,
+        };
+        let _ = unsafe { EnumWindows(Some(enum_proc), LPARAM(&mut ctx as *mut ScanCtx as isize)) };
+        eff_bottom = ctx.min_top.max(work_top + 200);
+    }
+    eff_bottom
+}
+
+/// Рабочая область, нижняя граница полного экрана и масштаб выбранного монитора.
+fn selected_monitor_bounds_and_scale(app: &AppHandle) -> ((i32, i32, i32, i32), i32, f64) {
     let configured = app.try_state::<AppState>().and_then(|state| {
         state.settings.lock().ok().and_then(|s| s.monitor_index)
     });
@@ -78,20 +192,17 @@ fn selected_monitor_work_area_and_scale(app: &AppHandle) -> ((i32, i32, i32, i32
         let left = area.position.x;
         let top = area.position.y;
         let right = left + area.size.width as i32;
-        let mut bottom = top + area.size.height as i32;
+        let bottom = top + area.size.height as i32;
         let full_bottom = full_pos.y + full_size.height as i32;
-        #[cfg(target_os = "windows")]
-        if bottom >= full_bottom {
-            bottom = (bottom - taskbar_height_px(dpi_scale)).max(top + 200);
-        }
-        return ((left, top, right, bottom), dpi_scale);
+        return ((left, top, right, bottom), full_bottom, dpi_scale);
     }
-    (get_work_area(), 1.0)
+    let wa = get_work_area();
+    (wa, wa.3, 1.0)
 }
 
 /// Рабочая область монитора, выбранного в настройках (None = основной).
 pub(crate) fn selected_work_area(app: &AppHandle) -> (i32, i32, i32, i32) {
-    selected_monitor_work_area_and_scale(app).0
+    selected_monitor_bounds_and_scale(app).0
 }
 
 /// Disables Windows 11 DWM rounded corners and 1px frame border on the docked strip.
@@ -127,8 +238,9 @@ pub(crate) fn apply_borderless_dwm(window: &tauri::WebviewWindow) {
     }
 }
 
-/// Размещает окно на выбранном мониторе с учётом текущего макета.
-pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
+fn compute_docked_geometry(
+    app: &AppHandle,
+) -> (i32, i32, i32, i32, f64, f64, bool, (i32, i32, i32, i32)) {
     let (is_right, ui_scale) = if let Some(state) = app.try_state::<AppState>() {
         if let Ok(settings) = state.settings.lock() {
             (settings.layout == "right", settings.ui_scale.clamp(0.75, 2.0))
@@ -139,28 +251,50 @@ pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
         (false, 1.0)
     };
 
-    let ((work_left, work_top, work_right, work_bottom), dpi_scale) =
-        selected_monitor_work_area_and_scale(app);
+    let ((work_left, work_top, work_right, work_bottom), full_bottom, dpi_scale) =
+        selected_monitor_bounds_and_scale(app);
     let work_w = (work_right - work_left).max(1);
-    let work_h = (work_bottom - work_top).max(1);
 
-    let (w, h, x, y) = if is_right {
+    if is_right {
         let w = ((360.0 * ui_scale * dpi_scale).round() as i32).clamp(200, work_w);
-        let h = work_h;
         let x = work_right - w;
+        let eff_bottom =
+            effective_bottom_for_strip(work_bottom, full_bottom, work_top, x, work_right);
+        let h = (eff_bottom - work_top).max(200);
         let y = work_top;
-        (w, h, x, y)
+        (w, h, x, y, ui_scale, dpi_scale, true, (work_left, work_top, work_right, eff_bottom))
     } else {
+        let eff_bottom =
+            effective_bottom_for_strip(work_bottom, full_bottom, work_top, work_left, work_right);
+        let eff_h = (eff_bottom - work_top).max(200);
         let w = work_w;
-        let h = ((320.0 * ui_scale * dpi_scale).round() as i32).clamp(200, work_h);
+        let h = ((320.0 * ui_scale * dpi_scale).round() as i32).clamp(200, eff_h);
         let x = work_left;
-        let y = work_bottom - h;
-        (w, h, x, y)
-    };
+        let y = eff_bottom - h;
+        (w, h, x, y, ui_scale, dpi_scale, false, (work_left, work_top, work_right, eff_bottom))
+    }
+}
+
+#[allow(dead_code)]
+fn is_expanded_overlay_open() -> bool {
+    PREVIEW_WINDOW_GEOMETRY
+        .lock()
+        .map(|g| g.is_some())
+        .unwrap_or(false)
+        || DIALOG_WINDOW_GEOMETRY
+            .lock()
+            .map(|g| g.is_some())
+            .unwrap_or(false)
+}
+
+/// Размещает окно на выбранном мониторе с учётом текущего макета и видимых нижних панелей.
+pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
+    let (w, h, x, y, ui_scale, dpi_scale, is_right, (work_left, work_top, work_right, eff_bottom)) =
+        compute_docked_geometry(app);
 
     log_msg(&format!(
         "Позиция окна: {}x{} в ({},{}), рабочая область: {}x{}..{}x{}, dpi={:.2}, макет: {}",
-        w, h, x, y, work_left, work_top, work_right, work_bottom, dpi_scale,
+        w, h, x, y, work_left, work_top, work_right, eff_bottom, dpi_scale,
         if is_right { "right" } else { "bottom" }
     ));
 
@@ -170,6 +304,55 @@ pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
     let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
 }
 
+/// Watches bottom docks / auto-hide traybars while the main panel is visible
+/// and dynamically resizes/shifts ClipMate so it never overlaps a visible bar
+/// and expands cleanly to full height when the bar hides.
+#[allow(dead_code)]
+pub(crate) fn start_dock_bounds_watcher(app: AppHandle) {
+    #[cfg(target_os = "windows")]
+    {
+        std::thread::spawn(move || {
+            let mut last_applied: Option<(i32, i32, i32, i32)> = None;
+            loop {
+                std::thread::sleep(Duration::from_millis(100));
+                if is_expanded_overlay_open() {
+                    last_applied = None;
+                    continue;
+                }
+                let Some(window) = app.get_webview_window("main") else {
+                    continue;
+                };
+                if !window.is_visible().unwrap_or(false) {
+                    last_applied = None;
+                    continue;
+                }
+                let (w, h, x, y, _, _, _, _) = compute_docked_geometry(&app);
+                let target = (x, y, w, h);
+                if last_applied == Some(target) {
+                    continue;
+                }
+                let cur_pos = window.outer_position().ok();
+                let cur_size = window.outer_size().ok();
+                let size_differs = cur_size
+                    .map(|s| s.width as i32 != w || s.height as i32 != h)
+                    .unwrap_or(true);
+                let pos_differs = cur_pos
+                    .map(|p| p.x != x || p.y != y)
+                    .unwrap_or(true);
+                if size_differs {
+                    let _ = window.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+                }
+                if pos_differs {
+                    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+                }
+                if size_differs || pos_differs {
+                    log_msg(&format!("Динамическая подстройка окна: {}x{} в ({},{})", w, h, x, y));
+                }
+                last_applied = Some(target);
+            }
+        });
+    }
+}
 /// Opens the standalone preview as a small always-on-top window, or retargets
 /// the existing one. The preview used to be an in-panel modal, which could not
 /// leave the narrow clipboard window and disappeared with it.
@@ -1537,5 +1720,49 @@ mod update_tests {
         assert!(!UPDATE_TAGS_URL.contains("WinterChenS"));
         assert!(UPDATE_RELEASE_URL.contains("ElectroUndead/Clipmate-windows"));
         assert!(!UPDATE_RELEASE_URL.contains("WinterChenS"));
+    }
+
+    #[test]
+    fn dock_bar_detects_visible_floating_traybar() {
+        assert_eq!(
+            dock_bar_top_if_blocking(3020, 1360, 3440, 1448, 1440, 0, 2990, 3440),
+            Some(1360)
+        );
+    }
+
+    #[test]
+    fn dock_bar_ignores_non_overlapping_left_island() {
+        assert_eq!(
+            dock_bar_top_if_blocking(0, 1360, 815, 1448, 1440, 0, 2990, 3440),
+            None
+        );
+    }
+
+    #[test]
+    fn dock_bar_ignores_popup_above_traybar() {
+        assert_eq!(
+            dock_bar_top_if_blocking(3042, 1276, 3436, 1364, 1440, 0, 2990, 3440),
+            None
+        );
+    }
+
+    #[test]
+    fn dock_bar_ignores_autohidden_shell_tray() {
+        assert_eq!(
+            dock_bar_top_if_blocking(0, 1438, 3440, 1486, 1440, 0, 2990, 3440),
+            None
+        );
+    }
+
+    #[test]
+    fn dock_bar_detects_visible_shell_tray_and_ignores_fullscreen_overlay() {
+        assert_eq!(
+            dock_bar_top_if_blocking(0, 1392, 3440, 1440, 1440, 0, 2990, 3440),
+            Some(1392)
+        );
+        assert_eq!(
+            dock_bar_top_if_blocking(0, 0, 3440, 1440, 1440, 0, 2990, 3440),
+            None
+        );
     }
 }
