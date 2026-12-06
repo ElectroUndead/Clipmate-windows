@@ -1244,12 +1244,15 @@ function finishDragSelect(e = null) {
     || e.clientX > window.innerWidth || e.clientY > window.innerHeight
   );
   if (droppedOutside) {
+    const startItem = history.find(item => item.id === ds.startId) || null;
     const draggedIds = multiSelected.size > 0 && multiSelected.has(ds.startId)
       ? [...multiSelected]
       : [ds.startId];
-    const singleItem = draggedIds.length === 1
-      ? history.find(item => item.id === draggedIds[0])
-      : null;
+    // If the user grabbed an unselected image card and dragged diagonally out,
+    // don't let grazed neighbors turn the image drag into a text sequence.
+    const singleItem = (ds.base.size === 0 && startItem?.content?.type === 'image')
+      ? startItem
+      : (draggedIds.length === 1 ? history.find(item => item.id === draggedIds[0]) : null);
     const text = sequenceTextForDrag(ds.startId);
     multiSelected = new Set(ds.base);
     selectedId = ds.startId;

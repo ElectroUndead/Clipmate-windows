@@ -35,7 +35,30 @@ pub fn register_sequence_shortcut(app: &AppHandle, shortcut: &str) -> bool {
     }
 }
 
+/// Returns the Windows taskbar height in physical pixels (fallback 48 * dpi_scale).
+#[cfg(target_os = "windows")]
+fn taskbar_height_px(dpi_scale: f64) -> i32 {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect};
+    let fallback = (48.0 * dpi_scale).round() as i32;
+    let hwnd = unsafe { FindWindowW(windows::core::w!("Shell_TrayWnd"), None) };
+    if let Ok(hwnd) = hwnd {
+        if !hwnd.0.is_null() {
+            let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+            if unsafe { GetWindowRect(hwnd, &mut r) }.is_ok() {
+                let h = r.bottom - r.top;
+                if (24..=160).contains(&h) {
+                    return h;
+                }
+            }
+        }
+    }
+    fallback
+}
+
 /// Рабочая область и масштаб монитора, выбранного в настройках (None = основной).
+/// Если панель задач скрывается автоматически (work_area совпадает с полным экраном),
+/// оставляет снизу место под трейбар, чтобы alwaysOnTop-панель не перекрывала его.
 fn selected_monitor_work_area_and_scale(app: &AppHandle) -> ((i32, i32, i32, i32), f64) {
     let configured = app.try_state::<AppState>().and_then(|state| {
         state.settings.lock().ok().and_then(|s| s.monitor_index)
@@ -49,10 +72,19 @@ fn selected_monitor_work_area_and_scale(app: &AppHandle) -> ((i32, i32, i32, i32
 
     if let Some(monitor) = monitor {
         let area = monitor.work_area();
+        let full_pos = monitor.position();
+        let full_size = monitor.size();
+        let dpi_scale = monitor.scale_factor().max(0.5);
         let left = area.position.x;
         let top = area.position.y;
-        let rect = (left, top, left + area.size.width as i32, top + area.size.height as i32);
-        return (rect, monitor.scale_factor().max(0.5));
+        let right = left + area.size.width as i32;
+        let mut bottom = top + area.size.height as i32;
+        let full_bottom = full_pos.y + full_size.height as i32;
+        #[cfg(target_os = "windows")]
+        if bottom >= full_bottom {
+            bottom = (bottom - taskbar_height_px(dpi_scale)).max(top + 200);
+        }
+        return ((left, top, right, bottom), dpi_scale);
     }
     (get_work_area(), 1.0)
 }
