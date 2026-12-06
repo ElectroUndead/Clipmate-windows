@@ -268,7 +268,10 @@ pub fn log_path() -> PathBuf {
 
 const MAX_LOG_SIZE: u64 = 512 * 1024; // 512KB
 
+static LOG_LOCK: Mutex<()> = Mutex::new(());
+
 pub fn log_msg(msg: &str) {
+    let _guard = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let path = log_path();
 
     // 日志轮转：超限时截断
@@ -309,10 +312,21 @@ pub fn load_history() -> Vec<ClipItem> {
     }
 }
 
+fn write_atomic(path: &PathBuf, content: &str) {
+    let tmp = path.with_extension("tmp");
+    if fs::write(&tmp, content).is_ok() {
+        if fs::rename(&tmp, path).is_ok() {
+            return;
+        }
+        let _ = fs::remove_file(&tmp);
+    }
+    let _ = fs::write(path, content);
+}
+
 pub fn save_history(items: &[ClipItem]) {
     let path = history_path();
     if let Ok(s) = serde_json::to_string_pretty(items) {
-        let _ = fs::write(&path, s);
+        write_atomic(&path, &s);
     }
 }
 
@@ -332,7 +346,7 @@ pub fn load_settings() -> AppSettings {
 pub fn save_settings(s: &AppSettings) {
     let path = settings_path();
     if let Ok(json) = serde_json::to_string_pretty(s) {
-        let _ = fs::write(&path, json);
+        write_atomic(&path, &json);
     }
 }
 

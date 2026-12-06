@@ -35,8 +35,8 @@ pub fn register_sequence_shortcut(app: &AppHandle, shortcut: &str) -> bool {
     }
 }
 
-/// Рабочая область монитора, выбранного в настройках (None = основной).
-pub(crate) fn selected_work_area(app: &AppHandle) -> (i32, i32, i32, i32) {
+/// Рабочая область и масштаб монитора, выбранного в настройках (None = основной).
+fn selected_monitor_work_area_and_scale(app: &AppHandle) -> ((i32, i32, i32, i32), f64) {
     let configured = app.try_state::<AppState>().and_then(|state| {
         state.settings.lock().ok().and_then(|s| s.monitor_index)
     });
@@ -51,9 +51,48 @@ pub(crate) fn selected_work_area(app: &AppHandle) -> (i32, i32, i32, i32) {
         let area = monitor.work_area();
         let left = area.position.x;
         let top = area.position.y;
-        return (left, top, left + area.size.width as i32, top + area.size.height as i32);
+        let rect = (left, top, left + area.size.width as i32, top + area.size.height as i32);
+        return (rect, monitor.scale_factor().max(0.5));
     }
-    get_work_area()
+    (get_work_area(), 1.0)
+}
+
+/// Рабочая область монитора, выбранного в настройках (None = основной).
+pub(crate) fn selected_work_area(app: &AppHandle) -> (i32, i32, i32, i32) {
+    selected_monitor_work_area_and_scale(app).0
+}
+
+/// Disables Windows 11 DWM rounded corners and 1px frame border on the docked strip.
+pub(crate) fn apply_borderless_dwm(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
+            DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+        };
+        if let Ok(hwnd) = window.hwnd() {
+            let hwnd = HWND(hwnd.0 as *mut core::ffi::c_void);
+            let corner = DWMWCP_DONOTROUND;
+            let _ = unsafe {
+                DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_WINDOW_CORNER_PREFERENCE,
+                    &corner as *const _ as *const _,
+                    std::mem::size_of_val(&corner) as u32,
+                )
+            };
+            let border_color: u32 = DWMWA_COLOR_NONE;
+            let _ = unsafe {
+                DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_BORDER_COLOR,
+                    &border_color as *const _ as *const _,
+                    std::mem::size_of_val(&border_color) as u32,
+                )
+            };
+        }
+    }
 }
 
 /// Размещает окно на выбранном мониторе с учётом текущего макета.
@@ -68,31 +107,35 @@ pub(crate) fn position_window(window: &tauri::WebviewWindow, app: &AppHandle) {
         (false, 1.0)
     };
 
-    let (work_left, work_top, work_right, work_bottom) = selected_work_area(app);
-    let work_w = work_right - work_left;
-    let work_h = work_bottom - work_top;
+    let ((work_left, work_top, work_right, work_bottom), dpi_scale) =
+        selected_monitor_work_area_and_scale(app);
+    let work_w = (work_right - work_left).max(1);
+    let work_h = (work_bottom - work_top).max(1);
 
     let (w, h, x, y) = if is_right {
-        let w = (360.0 * ui_scale).round() as i32;
+        let w = ((360.0 * ui_scale * dpi_scale).round() as i32).clamp(200, work_w);
         let h = work_h;
         let x = work_right - w;
         let y = work_top;
         (w, h, x, y)
     } else {
         let w = work_w;
-        let h = (320.0 * ui_scale).round() as i32;
+        let h = ((320.0 * ui_scale * dpi_scale).round() as i32).clamp(200, work_h);
         let x = work_left;
         let y = work_bottom - h;
         (w, h, x, y)
     };
 
-    log_msg(&format!("Позиция окна: {}x{} в ({},{}), рабочая область: {}x{}..{}x{}, макет: {}",
-        w, h, x, y, work_left, work_top, work_right, work_bottom,
-        if is_right { "right" } else { "bottom" }));
+    log_msg(&format!(
+        "Позиция окна: {}x{} в ({},{}), рабочая область: {}x{}..{}x{}, dpi={:.2}, макет: {}",
+        w, h, x, y, work_left, work_top, work_right, work_bottom, dpi_scale,
+        if is_right { "right" } else { "bottom" }
+    ));
 
+    apply_borderless_dwm(window);
     let _ = window.set_zoom(ui_scale);
-    let _ = window.set_size(tauri::LogicalSize::new(w as f64, h as f64));
-    let _ = window.set_position(tauri::LogicalPosition::new(x as f64, y as f64));
+    let _ = window.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
 }
 
 /// Opens the standalone preview as a small always-on-top window, or retargets
@@ -274,38 +317,106 @@ pub fn set_ui_scale(scale: f64, app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Remember which window had focus before ClipMate took it. Paste restores
-/// this handle so Ctrl+V reaches the original field without hiding ClipMate.
-pub(crate) fn remember_external_window(app: &AppHandle, window_hwnd: isize) {
+#[cfg(target_os = "windows")]
+fn is_trackable_external_window(hwnd: windows::Win32::Foundation::HWND, own_pid: u32) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
+    };
+    if hwnd.0.is_null() {
+        return false;
+    }
+    if !unsafe { IsWindow(hwnd) }.as_bool() || !unsafe { IsWindowVisible(hwnd) }.as_bool() {
+        return false;
+    }
+    let mut pid: u32 = 0;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    if pid == 0 || pid == own_pid {
+        return false;
+    }
+    let mut class_buf = [0u16; 128];
+    let len = unsafe { GetClassNameW(hwnd, &mut class_buf) } as usize;
+    let class_name = String::from_utf16_lossy(&class_buf[..len]);
+    !matches!(
+        class_name.as_str(),
+        "Shell_TrayWnd"
+            | "Shell_SecondaryTrayWnd"
+            | "NotifyIconOverflowWindow"
+            | "TopLevelWindowForOverflowXamlIsland"
+            | "Progman"
+            | "WorkerW"
+    )
+}
+
+/// Remember which external window currently has focus. Paste restores this
+/// handle so Ctrl+V reaches the active target field even when ClipMate is pinned.
+pub(crate) fn remember_external_window(app: &AppHandle, _window_hwnd: isize) {
     #[cfg(target_os = "windows")]
     {
         use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
-        let hwnd = unsafe { GetForegroundWindow() }.0 as isize;
-        if hwnd != 0 && hwnd != window_hwnd {
+        let hwnd = unsafe { GetForegroundWindow() };
+        let own_pid = std::process::id();
+        if is_trackable_external_window(hwnd, own_pid) {
             if let Some(state) = app.try_state::<AppState>() {
                 if let Ok(mut saved) = state.external_hwnd.lock() {
-                    *saved = Some(hwnd);
+                    *saved = Some(hwnd.0 as isize);
                 }
             }
         }
     }
 }
 
-/// Return focus to the window ClipMate was opened from. The ClipMate window
-/// itself stays visible; only keyboard focus moves back to the target field.
+/// Continuously tracks the last focused non-ClipMate window so pasting works
+/// reliably while ClipMate stays pinned on screen.
+#[allow(dead_code)]
+pub(crate) fn start_foreground_tracker(app: AppHandle) {
+    #[cfg(target_os = "windows")]
+    {
+        std::thread::spawn(move || {
+            use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+            let own_pid = std::process::id();
+            let mut last_seen: isize = 0;
+            loop {
+                let hwnd = unsafe { GetForegroundWindow() };
+                let raw = hwnd.0 as isize;
+                if raw != last_seen && is_trackable_external_window(hwnd, own_pid) {
+                    last_seen = raw;
+                    if let Some(state) = app.try_state::<AppState>() {
+                        if let Ok(mut saved) = state.external_hwnd.lock() {
+                            *saved = Some(raw);
+                        }
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        });
+    }
+}
+
+/// Return focus to the last active external window. The ClipMate window itself
+/// stays visible; only keyboard focus moves back to the target field.
 fn focus_external_window(state: &AppState) -> bool {
     #[cfg(target_os = "windows")]
     {
         use windows::Win32::Foundation::HWND;
         use windows::Win32::UI::WindowsAndMessaging::{
-            IsWindow, SetForegroundWindow, ShowWindow, SW_RESTORE,
+            GetForegroundWindow, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow,
+            ShowWindow, SW_RESTORE,
         };
         let saved = state.external_hwnd.lock().ok().and_then(|g| *g);
         if let Some(raw) = saved {
             let hwnd = HWND(raw as *mut core::ffi::c_void);
-            if unsafe { IsWindow(hwnd) }.as_bool() {
-                let _ = unsafe { ShowWindow(hwnd, SW_RESTORE) };
-                if unsafe { SetForegroundWindow(hwnd) }.as_bool() {
+            if unsafe { IsWindow(hwnd) }.as_bool() && unsafe { IsWindowVisible(hwnd) }.as_bool() {
+                if unsafe { IsIconic(hwnd) }.as_bool() {
+                    let _ = unsafe { ShowWindow(hwnd, SW_RESTORE) };
+                }
+                let ok = unsafe { SetForegroundWindow(hwnd) }.as_bool();
+                for _ in 0..10 {
+                    if unsafe { GetForegroundWindow() } == hwnd {
+                        return true;
+                    }
+                    std::thread::sleep(Duration::from_millis(15));
+                }
+                if ok {
                     return true;
                 }
             }
@@ -318,13 +429,13 @@ fn focus_external_window(state: &AppState) -> bool {
 
 #[tauri::command]
 pub fn get_history(state: State<'_, AppState>) -> Vec<ClipItem> {
-    let history = state.history.lock().unwrap();
+    let history = state.history.lock().unwrap_or_else(|e| e.into_inner());
     history.clone()
 }
 
 #[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> AppSettings {
-    let mut settings = state.settings.lock().unwrap().clone();
+    let mut settings = state.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
     // 始终用编译时版本号填充（Cargo.toml 中的 version）
     let compile_version = env!("CARGO_PKG_VERSION").to_string();
     settings.version = Some(compile_version);
@@ -453,7 +564,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
                     let _ = window.set_focus();
                     let _ = window.emit("window-shown", ());
                     let state = app.state::<AppState>();
-                    *state.last_shown.lock().unwrap() = std::time::Instant::now();
+                    *state.last_shown.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now();
                 }
             }
         }) {
@@ -469,7 +580,7 @@ pub fn save_settings_cmd(new_settings: AppSettings, app: AppHandle, state: State
                         let _ = window.set_focus();
                         let _ = window.emit("window-shown", ());
                         let state = app.state::<AppState>();
-                        *state.last_shown.lock().unwrap() = std::time::Instant::now();
+                        *state.last_shown.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now();
                     }
                 }
             });
@@ -657,28 +768,19 @@ pub fn clear_pinned(state: State<'_, AppState>) -> Result<Vec<ClipItem>, String>
     Ok(history.clone())
 }
 
-#[tauri::command]
-pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let history = state.history.lock().map_err(|e| e.to_string())?;
-    let item = history.iter().find(|i| i.id == item_id)
-        .ok_or("Элемент не найден")?
-        .clone();
-    drop(history);
-
+fn put_item_on_clipboard(item: &ClipItem) -> Result<(), String> {
     match &item.content {
         ClipContent::Text { content } => {
             let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
             clipboard.set_text(content.clone()).map_err(|e| e.to_string())?;
         }
         ClipContent::Image { path, .. } => {
-            // path 可能是 file:/// URL 或普通路径，统一处理
             let file_path = if path.starts_with("file:///") {
                 path.trim_start_matches("file:///").replace('/', "\\")
             } else {
                 path.replace('\\', "/")
             };
             let data = fs::read(&file_path).map_err(|e| format!("Не удалось прочитать изображение: {} (путь={})", e, file_path))?;
-            // 解码 PNG 为 RGBA 像素数据
             let img = image::load_from_memory(&data).map_err(|e| format!("Не удалось декодировать изображение: {}", e))?;
             let rgba = img.to_rgba8();
             let (w, h) = rgba.dimensions();
@@ -691,10 +793,24 @@ pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> R
             clipboard.set_image(img_data).map_err(|e| e.to_string())?;
         }
     }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    let history = state.history.lock().map_err(|e| e.to_string())?;
+    let item = history.iter().find(|i| i.id == item_id)
+        .ok_or("Элемент не найден")?
+        .clone();
+    drop(history);
+
+    put_item_on_clipboard(&item)?;
 
     // Return focus to the window ClipMate was opened from so Ctrl+V reaches
     // the original field. The ClipMate window itself stays visible.
-    if !focus_external_window(&state) {
+    let focused = focus_external_window(&state);
+    if !focused {
+        log_msg("Вставка: не удалось вернуть фокус в целевое окно, скрываем панель");
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.hide();
         }
@@ -704,16 +820,21 @@ pub fn paste_item(item_id: i64, app: AppHandle, state: State<'_, AppState>) -> R
         *last_shown = std::time::Instant::now();
     }
 
-    std::thread::sleep(std::time::Duration::from_millis(100));
-    simulate_paste();
-    Ok(())
+    std::thread::sleep(std::time::Duration::from_millis(if focused { 35 } else { 100 }));
+    if simulate_paste() {
+        Ok("pasted".to_string())
+    } else {
+        Ok("copied_only".to_string())
+    }
 }
 
 #[tauri::command]
-pub fn paste_text(text: String, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+pub fn paste_text(text: String, app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
     let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
     clipboard.set_text(text).map_err(|e| e.to_string())?;
-    if !focus_external_window(&state) {
+    let focused = focus_external_window(&state);
+    if !focused {
+        log_msg("Вставка текста: не удалось вернуть фокус в целевое окно, скрываем панель");
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.hide();
         }
@@ -721,9 +842,138 @@ pub fn paste_text(text: String, app: AppHandle, state: State<'_, AppState>) -> R
     if let Ok(mut last_shown) = state.last_shown.lock() {
         *last_shown = std::time::Instant::now();
     }
-    std::thread::sleep(Duration::from_millis(100));
-    simulate_paste();
-    Ok(())
+    std::thread::sleep(Duration::from_millis(if focused { 35 } else { 100 }));
+    if simulate_paste() {
+        Ok("pasted".to_string())
+    } else {
+        Ok("copied_only".to_string())
+    }
+}
+
+fn focus_click_and_paste_at_cursor<F>(state: &AppState, prepare_clipboard: F) -> Result<String, String>
+where
+    F: FnOnce() -> Result<(), String>,
+{
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_LEFTDOWN,
+            MOUSEEVENTF_LEFTUP, MOUSEINPUT, VK_ESCAPE,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetAncestor, GetCursorPos, GetForegroundWindow, IsIconic, SetForegroundWindow,
+            ShowWindow, WindowFromPoint, GA_ROOT, SW_RESTORE,
+        };
+
+        // Respect Escape-cancelled drags.
+        if (unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } & (0x8001u16 as i16)) != 0 {
+            return Ok("cancelled".to_string());
+        }
+
+        let mut pt = POINT { x: 0, y: 0 };
+        if unsafe { GetCursorPos(&mut pt) }.is_err() {
+            return Ok("cancelled".to_string());
+        }
+        let hit = unsafe { WindowFromPoint(pt) };
+        if hit.0.is_null() {
+            return Ok("cancelled".to_string());
+        }
+        let root = unsafe { GetAncestor(hit, GA_ROOT) };
+        let target = if root.0.is_null() { hit } else { root };
+        let own_pid = std::process::id();
+        if !is_trackable_external_window(target, own_pid) {
+            return Ok("cancelled".to_string());
+        }
+
+        prepare_clipboard()?;
+
+        if let Ok(mut saved) = state.external_hwnd.lock() {
+            *saved = Some(target.0 as isize);
+        }
+        if let Ok(mut last_shown) = state.last_shown.lock() {
+            *last_shown = std::time::Instant::now();
+        }
+
+        if unsafe { IsIconic(target) }.as_bool() {
+            let _ = unsafe { ShowWindow(target, SW_RESTORE) };
+        }
+        let _ = unsafe { SetForegroundWindow(target) };
+        for _ in 0..10 {
+            if unsafe { GetForegroundWindow() } == target {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        // Let newly activated 3D/game windows finish WM_ACTIVATE before clicking.
+        std::thread::sleep(Duration::from_millis(45));
+
+        let click_inputs: [INPUT; 2] = [
+            INPUT {
+                r#type: INPUT_MOUSE,
+                Anonymous: INPUT_0 {
+                    mi: MOUSEINPUT {
+                        dx: 0,
+                        dy: 0,
+                        mouseData: 0,
+                        dwFlags: MOUSEEVENTF_LEFTDOWN,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            },
+            INPUT {
+                r#type: INPUT_MOUSE,
+                Anonymous: INPUT_0 {
+                    mi: MOUSEINPUT {
+                        dx: 0,
+                        dy: 0,
+                        mouseData: 0,
+                        dwFlags: MOUSEEVENTF_LEFTUP,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            },
+        ];
+        let clicked = unsafe { SendInput(&click_inputs, std::mem::size_of::<INPUT>() as i32) };
+        std::thread::sleep(Duration::from_millis(85));
+        let pasted = simulate_paste();
+        if clicked == 0 || !pasted {
+            return Ok("copied_only".to_string());
+        }
+        return Ok("pasted".to_string());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (state, prepare_clipboard);
+        Ok("cancelled".to_string())
+    }
+}
+
+/// Fallback for drag-and-drop into windows that reject OLE Drag & Drop (games,
+/// 3D apps, terminals).
+#[tauri::command]
+pub fn paste_at_cursor(text: String, state: State<'_, AppState>) -> Result<String, String> {
+    focus_click_and_paste_at_cursor(&state, || {
+        let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+        clipboard.set_text(text).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+}
+
+/// Same drag-and-drop fallback for any history item, including images.
+#[tauri::command]
+pub fn paste_item_at_cursor(item_id: i64, state: State<'_, AppState>) -> Result<String, String> {
+    let history = state.history.lock().map_err(|e| e.to_string())?;
+    let item = history
+        .iter()
+        .find(|i| i.id == item_id)
+        .ok_or("Элемент не найден")?
+        .clone();
+    drop(history);
+
+    focus_click_and_paste_at_cursor(&state, || put_item_on_clipboard(&item))
 }
 
 /// Copies arbitrary text to the clipboard without hiding the window or pasting,
@@ -898,7 +1148,7 @@ fn expand_window(
         if !already_open {
             let size = window.inner_size().map_err(|e| e.to_string())?;
             let pos = window.outer_position().map_err(|e| e.to_string())?;
-            *geometry.lock().unwrap() = Some((pos.x, pos.y, size.width, size.height));
+            *geometry.lock().unwrap_or_else(|e| e.into_inner()) = Some((pos.x, pos.y, size.width, size.height));
         }
 
         let (left, top, right, bottom) = selected_work_area(app);
@@ -922,19 +1172,12 @@ fn expand_window(
         let _ = window.set_focus();
         crate::models::log_msg(&format!(
             "{}: окно {}x{} в ({}, {}), сохранено {:?}",
-            label, w, h, x, y, geometry.lock().unwrap()
+            label, w, h, x, y, geometry.lock().unwrap_or_else(|e| e.into_inner())
         ));
     } else {
-        let saved = geometry.lock().unwrap().take();
-        if let Some((x, y, w, h)) = saved {
-            window
-                .set_size(tauri::PhysicalSize::new(w, h))
-                .map_err(|e| e.to_string())?;
-            window
-                .set_position(tauri::PhysicalPosition::new(x, y))
-                .map_err(|e| e.to_string())?;
-        }
+        let _ = geometry.lock().unwrap_or_else(|e| e.into_inner()).take();
         let _ = window.set_resizable(false);
+        position_window(&window, app);
         crate::models::log_msg(&format!("{} закрыт, окно возвращено в полосу", label));
     }
 
@@ -982,7 +1225,7 @@ pub fn toggle_window(app: AppHandle, state: State<'_, AppState>) {
             let _ = window.set_skip_taskbar(true);
             let _ = window.set_focus();
             let _ = window.emit("window-shown", ());
-            *state.last_shown.lock().unwrap() = std::time::Instant::now();
+            *state.last_shown.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now();
         }
     }
 }
@@ -1011,7 +1254,7 @@ pub fn show_window(app: AppHandle, state: State<'_, AppState>) {
         let _ = window.set_skip_taskbar(true);
         let _ = window.set_focus();
         let _ = window.emit("window-shown", ());
-        *state.last_shown.lock().unwrap() = std::time::Instant::now();
+        *state.last_shown.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now();
     }
 }
 
@@ -1175,7 +1418,8 @@ fn compare_semver(a: &str, b: &str) -> std::cmp::Ordering {
     std::cmp::Ordering::Equal
 }
 
-fn simulate_paste() {
+/// Returns false when Windows blocks synthetic input (e.g. UIPI into an elevated window).
+fn simulate_paste() -> bool {
     // 使用 Windows API 模拟 Ctrl+V
     #[cfg(target_os = "windows")]
     {
@@ -1187,7 +1431,7 @@ fn simulate_paste() {
         let key_down_flags = KEYBD_EVENT_FLAGS(0);
         let key_up_flags = KEYEVENTF_KEYUP;
 
-        let inputs: [INPUT; 4] = [
+        let key_down: [INPUT; 2] = [
             INPUT {
                 r#type: INPUT_TYPE(1), // INPUT_KEYBOARD
                 Anonymous: INPUT_0 {
@@ -1212,6 +1456,8 @@ fn simulate_paste() {
                     },
                 },
             },
+        ];
+        let key_up: [INPUT; 2] = [
             INPUT {
                 r#type: INPUT_TYPE(1),
                 Anonymous: INPUT_0 {
@@ -1238,9 +1484,14 @@ fn simulate_paste() {
             },
         ];
 
-        unsafe {
-            SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
-        }
+        let sent_down = unsafe { SendInput(&key_down, std::mem::size_of::<INPUT>() as i32) };
+        std::thread::sleep(Duration::from_millis(20));
+        let sent_up = unsafe { SendInput(&key_up, std::mem::size_of::<INPUT>() as i32) };
+        return sent_down == 2 && sent_up == 2;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
     }
 }
 

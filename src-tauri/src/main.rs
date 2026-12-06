@@ -98,6 +98,7 @@ fn main() {
             log_msg("Запущен второй экземпляр, фокус на существующем окне");
             if let Some(window) = app.get_webview_window("main") {
                 crate::commands::remember_external_window(app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
+                crate::commands::position_window(&window, app);
                 let _ = window.show();
                 let _ = window.set_skip_taskbar(true);
                 let _ = window.set_focus();
@@ -168,6 +169,7 @@ fn main() {
                             "show" => {
                                 if let Some(window) = app.get_webview_window("main") {
                                     crate::commands::remember_external_window(app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
+                                    crate::commands::position_window(&window, app);
                                     let _ = window.show();
                                     let _ = window.set_skip_taskbar(true);
                                     let _ = window.set_focus();
@@ -227,6 +229,8 @@ fn main() {
             }
 
             let app_handle = app.handle().clone();
+
+            commands::start_foreground_tracker(app_handle.clone());
 
             // 设置窗口位置
             if let Some(window) = app.get_webview_window("main") {
@@ -298,6 +302,11 @@ fn main() {
                                     }
                                 }
                             });
+                        }
+                        WindowEvent::ScaleFactorChanged { .. } => {
+                            if let Some(w) = app_h.get_webview_window("main") {
+                                commands::position_window(&w, &app_h);
+                            }
                         }
                         WindowEvent::Destroyed => {
                             log_msg("Окно уничтожено");
@@ -385,6 +394,8 @@ fn main() {
             commands::clear_pinned,
             commands::paste_item,
             commands::paste_text,
+            commands::paste_at_cursor,
+            commands::paste_item_at_cursor,
             commands::copy_text,
             commands::copy_item,
             commands::copy_image,
@@ -507,6 +518,7 @@ fn register_global_shortcut(app: &AppHandle, shortcut: &str) {
                     let _ = window.hide();
                 } else {
                     crate::commands::remember_external_window(app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
+                    crate::commands::position_window(&window, app);
                     let _ = window.show();
                     let _ = window.set_skip_taskbar(true);
                     let _ = window.set_focus();
@@ -529,6 +541,7 @@ fn register_global_shortcut(app: &AppHandle, shortcut: &str) {
                     if window.is_visible().unwrap_or(false) { let _ = window.hide(); }
                     else {
                         crate::commands::remember_external_window(app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
+                        crate::commands::position_window(&window, app);
                         let _ = window.show(); let _ = window.set_skip_taskbar(true); let _ = window.set_focus();
                         let _ = window.emit("window-shown", ());
                         if let Some(state) = app.try_state::<AppState>() {
@@ -555,6 +568,25 @@ pub fn reregister_global_shortcut(app: &AppHandle, old_shortcut: &str, new_short
 }
 
 // ─── Win32 剪贴板图片读取回退 ──────────────────────────────────
+
+/// Fast non-locking check whether the clipboard currently holds an image format.
+#[cfg(target_os = "windows")]
+fn has_clipboard_image_format() -> bool {
+    use windows::Win32::System::DataExchange::{
+        IsClipboardFormatAvailable, RegisterClipboardFormatW,
+    };
+    const CF_DIB: u32 = 8;
+    const CF_DIBV5: u32 = 17;
+    unsafe {
+        if IsClipboardFormatAvailable(CF_DIB).is_ok()
+            || IsClipboardFormatAvailable(CF_DIBV5).is_ok()
+        {
+            return true;
+        }
+        let png_format = RegisterClipboardFormatW(windows::core::w!("PNG"));
+        png_format != 0 && IsClipboardFormatAvailable(png_format).is_ok()
+    }
+}
 
 /// 当 arboard 无法读取剪贴板图片时，使用 Win32 API 直接读取
 #[cfg(target_os = "windows")]
@@ -588,7 +620,20 @@ fn read_clipboard_image_win32() -> Option<(Vec<u8>, usize, usize)> {
                 }
             }
 
-            // 2. 尝试 CF_DIB（DIB 格式 ID = 8）
+            // 2. 尝试 CF_DIBV5（格式 ID = 17）
+            let cf_dibv5: u32 = 17;
+            if IsClipboardFormatAvailable(cf_dibv5).is_ok() {
+                if let Ok(handle) = GetClipboardData(cf_dibv5) {
+                    if let Some(data) = read_global_memory(HGLOBAL(handle.0)) {
+                        log_msg(&format!("Резерв Win32: получен CF_DIBV5 ({} байт)", data.len()));
+                        if let Some((png_bytes, w, h)) = convert_dib_to_png(&data) {
+                            break 'outer Some((png_bytes, w, h));
+                        }
+                    }
+                }
+            }
+
+            // 3. 尝试 CF_DIB（DIB 格式 ID = 8）
             let cf_dib: u32 = 8;
             if IsClipboardFormatAvailable(cf_dib).is_ok() {
                 if let Ok(handle) = GetClipboardData(cf_dib) {
@@ -663,9 +708,10 @@ fn convert_dib_to_png(dib_data: &[u8]) -> Option<(Vec<u8>, usize, usize)> {
         return None;
     }
 
-    // BI_BITFIELDS (compression=3) 时，头后面紧跟3个掩码DWORD（12字节）
-    // 然后才是像素数据；BI_RGB (compression=0) 时直接从头后面开始
-    let mask_size = if bi_compression == 3 { 12usize } else { 0 };
+    // Only BITMAPINFOHEADER (40 bytes) appends 3 DWORD color masks (12 bytes)
+    // after the header for BI_BITFIELDS; BITMAPV4HEADER (108) and BITMAPV5HEADER
+    // (124) already include the masks inside bi_size.
+    let mask_size = if bi_size == 40 && bi_compression == 3 { 12usize } else { 0 };
     let pixel_data_offset = bi_size + mask_size;
     if pixel_data_offset >= dib_data.len() {
         log_msg(&format!("Смещение пиксельных данных DIB вне диапазона: offset={}, len={}", pixel_data_offset, dib_data.len()));
@@ -730,12 +776,23 @@ fn start_clipboard_watcher(app: AppHandle) {
         let mut last_clipboard_err_logged = false;
         let mut img_err_count: u32 = 0; // 图片读取错误计数
         let mut last_seq: Option<u32> = None;
+        let mut history_dirty = false;
 
         loop {
-            std::thread::sleep(Duration::from_millis(1000));
+            std::thread::sleep(Duration::from_millis(200));
+
+            if history_dirty && last_save.elapsed() > Duration::from_millis(800) {
+                if let Some(state) = app.try_state::<AppState>() {
+                    if let Ok(history) = state.history.lock() {
+                        save_history(&history);
+                        last_save = std::time::Instant::now();
+                        history_dirty = false;
+                    }
+                }
+            }
 
             // The clipboard is unchanged between writes. Without this guard the
-            // watcher treats the same image as a fresh copy every second, bumps
+            // watcher treats the same image as a fresh copy on every tick, bumps
             // its timestamp and forces a full frontend re-render (visible flicker).
             let seq = unsafe { GetClipboardSequenceNumber() };
             if last_seq == Some(seq) {
@@ -795,6 +852,9 @@ fn start_clipboard_watcher(app: AppHandle) {
                                     if now.duration_since(last_save) > Duration::from_millis(800) {
                                         save_history(&history);
                                         last_save = now;
+                                        history_dirty = false;
+                                    } else {
+                                        history_dirty = true;
                                     }
                                     drop(history);
 
@@ -828,6 +888,9 @@ fn start_clipboard_watcher(app: AppHandle) {
                                     if now.duration_since(last_save) > Duration::from_millis(800) {
                                         save_history(&history);
                                         last_save = now;
+                                        history_dirty = false;
+                                    } else {
+                                        history_dirty = true;
                                     }
                                     drop(history);
 
@@ -843,27 +906,28 @@ fn start_clipboard_watcher(app: AppHandle) {
                 _ => {}
             }
 
-            // 检查图片（始终执行，不再被文字处理跳过）
-            // 先尝试 arboard，失败则用 Win32 API 回退
-            let image_result: Option<(Vec<u8>, usize, usize)> = match clipboard.get_image() {
-                Ok(img) => {
-                    // arboard 成功，将 RGBA 编码为 PNG
-                    let img_data: Vec<u8> = img.bytes.to_vec();
-                    match encode_clipboard_image(&img_data, img.width, img.height) {
-                        Ok(png_data) => Some((png_data, img.width, img.height)),
-                        Err(e) => {
-                            log_msg(&format!("Ошибка кодирования изображения arboard: {}, пробуем резерв Win32", e));
-                            read_clipboard_image_win32()
+            // Only attempt image decoding when the clipboard actually advertises an image format.
+            let image_result: Option<(Vec<u8>, usize, usize)> = if !has_clipboard_image_format() {
+                None
+            } else {
+                match clipboard.get_image() {
+                    Ok(img) => {
+                        let img_data: Vec<u8> = img.bytes.to_vec();
+                        match encode_clipboard_image(&img_data, img.width, img.height) {
+                            Ok(png_data) => Some((png_data, img.width, img.height)),
+                            Err(e) => {
+                                log_msg(&format!("Ошибка кодирования изображения arboard: {}, пробуем резерв Win32", e));
+                                read_clipboard_image_win32()
+                            }
                         }
                     }
-                }
-                Err(e) => {
-                    // arboard 失败，尝试 Win32 API 回退
-                    img_err_count += 1;
-                    if img_err_count <= 3 || img_err_count % 100 == 0 {
-                        log_msg(&format!("Ошибка чтения изображения arboard (попытка {}): {}, пробуем резерв Win32", img_err_count, e));
+                    Err(e) => {
+                        img_err_count += 1;
+                        if img_err_count <= 3 || img_err_count % 100 == 0 {
+                            log_msg(&format!("Ошибка чтения изображения arboard (попытка {}): {}, пробуем резерв Win32", img_err_count, e));
+                        }
+                        read_clipboard_image_win32()
                     }
-                    read_clipboard_image_win32()
                 }
             };
 
@@ -977,4 +1041,28 @@ fn start_clipboard_watcher(app: AppHandle) {
             }
         }
     });
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod dib_tests {
+    use super::convert_dib_to_png;
+
+    #[test]
+    fn dib_v5_bitfields_parses_without_extra_mask_offset() {
+        // 2x2 32-bit BITMAPV5HEADER (124 bytes) with BI_BITFIELDS (compression=3)
+        let mut dib = vec![0u8; 124 + 2 * 2 * 4];
+        dib[0..4].copy_from_slice(&124u32.to_le_bytes()); // biSize = BITMAPV5HEADER
+        dib[4..8].copy_from_slice(&2i32.to_le_bytes());   // width = 2
+        dib[8..12].copy_from_slice(&(-2i32).to_le_bytes()); // top-down height = 2
+        dib[12..14].copy_from_slice(&1u16.to_le_bytes()); // planes = 1
+        dib[14..16].copy_from_slice(&32u16.to_le_bytes()); // 32 bpp
+        dib[16..20].copy_from_slice(&3u32.to_le_bytes()); // BI_BITFIELDS
+        for px in dib[124..].chunks_exact_mut(4) {
+            px.copy_from_slice(&[0x10, 0x20, 0x30, 0xFF]);
+        }
+        let parsed = convert_dib_to_png(&dib);
+        assert!(parsed.is_some(), "BITMAPV5HEADER with BI_BITFIELDS must parse cleanly");
+        let (_png, w, h) = parsed.unwrap();
+        assert_eq!((w, h), (2, 2));
+    }
 }

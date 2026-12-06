@@ -91,6 +91,7 @@ const I18N = {
     'folders.hint': 'Пусто — без папки; введите имя, чтобы переместить запись',
 
     'toast.copied': 'Скопировано',
+    'toast.copiedAdmin': 'Скопировано — нажмите Ctrl+V (окно от администратора)',
     'toast.cleared': 'История очищена',
     'toast.settingsSaved': 'Настройки сохранены',
     'toast.itemUpdated': 'Изменения сохранены',
@@ -276,6 +277,7 @@ const I18N = {
     'folders.hint': 'Empty — no folder; type a name to move the clip',
 
     'toast.copied': 'Copied',
+    'toast.copiedAdmin': 'Copied — press Ctrl+V (elevated window)',
     'toast.cleared': 'History cleared',
     'toast.settingsSaved': 'Settings saved',
     'toast.itemUpdated': 'Changes saved',
@@ -1234,6 +1236,41 @@ function finishDragSelect(e = null) {
   }
   // Suppress only the trailing click synthesized right after a sweep-drag.
   suppressCardClickUntil = performance.now() + 120;
+
+  // If the user dragged out of ClipMate and released over another window,
+  // paste directly at the cursor on the very first drag instead of only marking.
+  const droppedOutside = e?.type === 'pointerup' && e.button === 0 && (
+    e.clientX < 0 || e.clientY < 0
+    || e.clientX > window.innerWidth || e.clientY > window.innerHeight
+  );
+  if (droppedOutside) {
+    const draggedIds = multiSelected.size > 0 && multiSelected.has(ds.startId)
+      ? [...multiSelected]
+      : [ds.startId];
+    const singleItem = draggedIds.length === 1
+      ? history.find(item => item.id === draggedIds[0])
+      : null;
+    const text = sequenceTextForDrag(ds.startId);
+    multiSelected = new Set(ds.base);
+    selectedId = ds.startId;
+    pendingHistoryRender = false;
+    syncKeepOpen();
+    render();
+    const notifyIfBlocked = (status) => {
+      if (status === 'copied_only') showToast(t('toast.copiedAdmin'));
+    };
+    if (singleItem && singleItem.content?.type === 'image') {
+      invoke('paste_item_at_cursor', { itemId: singleItem.id })
+        .then(notifyIfBlocked)
+        .catch((err) => console.error(err));
+    } else if (text) {
+      invoke('paste_at_cursor', { text })
+        .then(notifyIfBlocked)
+        .catch((err) => console.error(err));
+    }
+    return;
+  }
+
   if (multiSelected.has(ds.startId)) selectedId = ds.startId;
   pendingHistoryRender = false;
   syncKeepOpen();
@@ -1374,11 +1411,17 @@ function escapeAttr(text) {
 // ─── Действия ──────────────────────────────────────────────────
 
 async function handlePaste(itemId) {
-  try { await invoke('paste_item', { itemId }); } catch (e) { console.error(e); }
+  try {
+    const status = await invoke('paste_item', { itemId });
+    if (status === 'copied_only') showToast(t('toast.copiedAdmin'));
+  } catch (e) { console.error(e); }
 }
 
 async function handlePasteText(text) {
-  try { await invoke('paste_text', { text }); } catch (e) { console.error(e); }
+  try {
+    const status = await invoke('paste_text', { text });
+    if (status === 'copied_only') showToast(t('toast.copiedAdmin'));
+  } catch (e) { console.error(e); }
 }
 
 function openTemplateDialog(id) {
@@ -1667,6 +1710,21 @@ function acceleratorKeyFromEvent(e) {
   const code = e.code || '';
   if (/^Key[A-Z]$/.test(code)) return code.slice(3).toUpperCase();
   if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (/^F([1-9]|1\d|2[0-4])$/.test(code)) return code;
+  const codePunctuation = {
+    Comma: ',',
+    Period: '.',
+    Slash: '/',
+    Semicolon: ';',
+    Quote: "'",
+    BracketLeft: '[',
+    BracketRight: ']',
+    Minus: '-',
+    Equal: '=',
+    Backquote: '`',
+    Backslash: '\\',
+  };
+  if (codePunctuation[code]) return codePunctuation[code];
   if (e.key === ' ') return 'Space';
   if (e.key === ',') return ',';
   if (['Enter', 'Escape', 'Tab', 'Backspace', 'Delete', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) return e.key;
@@ -2751,6 +2809,8 @@ function setupDelegatedEvents() {
   window.addEventListener('pointercancel', handlePointerEnd);
   window.addEventListener('blur', handlePointerEnd);
 
+  let draggedOutText = null;
+
   // Dragging a card out puts its text (or the whole selected sequence) into
   // the OS drag payload so it can be dropped straight into a text field.
   app.addEventListener('dragstart', (e) => {
@@ -2774,6 +2834,7 @@ function setupDelegatedEvents() {
     const dt = e.dataTransfer;
     if (!dt) return;
     isDraggingOut = true;
+    draggedOutText = text;
     dt.setData('text/plain', text);
     dt.setData('text/unicode', text);
     dt.effectAllowed = 'copy';
@@ -2783,6 +2844,8 @@ function setupDelegatedEvents() {
 
   app.addEventListener('dragend', (e) => {
     e.target.closest?.('.clip-card')?.classList.remove('drag-source');
+    const fallbackText = draggedOutText;
+    draggedOutText = null;
     isDraggingOut = false;
     pendingTap = null;
     dragSelect = null;
@@ -2793,6 +2856,11 @@ function setupDelegatedEvents() {
     app.classList.remove('drag-selecting');
     syncKeepOpen();
     flushPendingHistoryRender();
+    if (fallbackText && (!e.dataTransfer || e.dataTransfer.dropEffect === 'none')) {
+      invoke('paste_at_cursor', { text: fallbackText })
+        .then((status) => { if (status === 'copied_only') showToast(t('toast.copiedAdmin')); })
+        .catch((err) => console.error(err));
+    }
   });
 
   app.addEventListener('click', (e) => {
