@@ -86,6 +86,10 @@ pub struct AppSettings {
     /// Не закрывать окно при потере фокуса и держать его поверх других.
     #[serde(default = "default_true", alias = "pin_window")]
     pub pin_window: bool,
+    /// Автоскрытие по курсору: панель показывается при наведении на край экрана
+    /// и скрывается, когда курсор уходит с панели.
+    #[serde(default = "default_true", alias = "auto_hide_on_leave", alias = "auto_hide")]
+    pub auto_hide_on_leave: bool,
     /// Масштаб интерфейса: 1.0 = 100%, 1.25 = 125%. Окно масштабируется вместе с ним.
     #[serde(default = "default_ui_scale", alias = "ui_scale")]
     pub ui_scale: f64,
@@ -174,6 +178,7 @@ impl Default for AppSettings {
             mask_pii: true,
             capture_enabled: true,
             pin_window: true,
+            auto_hide_on_leave: true,
             ui_scale: default_ui_scale(),
             screenshots_dir: None,
         }

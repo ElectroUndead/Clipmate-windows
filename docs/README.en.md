@@ -44,7 +44,8 @@ The panel can sit at the bottom of the screen or on the right, with a configurab
 - **Incognito mode** — the “Do not record new copies” switch pauses clipboard capture.
 - **Copy without closing** — the copy button on a card and `Ctrl + right-click` on a card or input field copy the value while the panel stays visible.
 - **Standalone preview window** — `Space` opens a clip in a compact window above other apps; drag it anywhere on screen, keep it visible while typing elsewhere, and close it with the X button or `Esc`. Images can be zoomed with the mouse wheel or the `−` / `100%` / `+` buttons, panned while enlarged, and reset with a double-click.
-- **The window does not hide itself** — by default the panel stays above other windows when it loses focus and closes only on purpose: the X button in the header, `Esc`, from the tray or with the global shortcut. Disable it with the “Keep open when focus is lost” switch in settings.
+- **The window does not hide itself on focus loss** — by default the panel stays above other windows when it loses focus and closes only on purpose: the X button in the header, `Esc`, from the tray or with the global shortcut. Disable it with the “Keep open when focus is lost” switch in settings.
+- **Cursor auto-hide** — the “Hide when cursor leaves” switch (on by default). A hidden panel appears when the pointer approaches a thin strip along its screen edge: the bottom edge in the bottom layout or the right edge in the sidebar layout. The panel shows without taking keyboard focus. When the pointer leaves the panel, it hides after about 350 ms; a panel opened by hotkey or from the tray stays put until the pointer visits and leaves it. Auto-hide is suppressed while settings, dialogs or the preview are open, or while a paste sequence is selected.
 - **Sequence paste** — `Ctrl + left-click`, the ☑️ button on a card, the “Select all” button at the top, or a left-button sweep across cards mark clips; paste them with the `L` key or the global shortcut in history order. Repeat `Ctrl + click`, click ☑️ again, click “Select all” again, click an empty part of the list, or press `Esc` to clear the selection. Selected cards can also be dragged straight into a target field.
 - **Interface scale** — 90–150% in preferences; the window grows with the content, so text and buttons stay readable on a 34-inch monitor.
 - **Screenshots folder** — a custom path can be set in preferences; otherwise images are stored in the application data folder.
@@ -133,7 +134,7 @@ The NSIS and MSI packages are written to `src-tauri/target/release/bundle/`. Bui
 .\build-portable.ps1
 ```
 
-It appears next to the installers as `ClipMate_1.2.2_x64-portable.zip`.
+It appears next to the installers as `ClipMate_1.2.3_x64-portable.zip`.
 
 ## Data storage
 

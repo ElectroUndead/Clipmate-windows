@@ -353,6 +353,226 @@ pub(crate) fn start_dock_bounds_watcher(app: AppHandle) {
         });
     }
 }
+
+/// Thickness of the edge reveal strip in logical pixels (scaled by monitor DPI).
+const HOVER_REVEAL_THICKNESS: f64 = 4.0;
+/// How long the pointer may stay outside the panel before it hides.
+const HOVER_HIDE_DELAY: Duration = Duration::from_millis(350);
+/// Poll interval for cursor tracking.
+const HOVER_POLL_INTERVAL: Duration = Duration::from_millis(60);
+/// Geometry is recomputed every N ticks (~250 ms) to pick up dock changes.
+const HOVER_GEOMETRY_REFRESH_TICKS: u32 = 4;
+
+/// Half-open point/rect test matching physical pixel rectangles.
+pub(crate) fn point_in_rect(px: i32, py: i32, left: i32, top: i32, right: i32, bottom: i32) -> bool {
+    px >= left && px < right && py >= top && py < bottom
+}
+
+/// Reveal strip straddling the docked edge of the panel `(left, top, right, bottom)`:
+/// the rightmost columns for the right layout, the bottom rows for the bottom layout.
+/// It extends outward by the same thickness so the screen's last physical pixel
+/// (or a parked auto-hide taskbar strip) still triggers the zone.
+pub(crate) fn reveal_zone_rect(
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+    is_right: bool,
+    dpi_scale: f64,
+) -> (i32, i32, i32, i32) {
+    let thickness = ((HOVER_REVEAL_THICKNESS * dpi_scale).round() as i32).max(4);
+    if is_right {
+        (
+            (right - thickness).max(left),
+            top,
+            right + thickness,
+            bottom,
+        )
+    } else {
+        (
+            left,
+            (bottom - thickness).max(top),
+            right,
+            bottom + thickness,
+        )
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn cursor_screen_pos() -> Option<(i32, i32)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut pt = POINT { x: 0, y: 0 };
+    if unsafe { GetCursorPos(&mut pt) }.is_ok() {
+        Some((pt.x, pt.y))
+    } else {
+        None
+    }
+}
+
+/// Shows the docked panel for hover reveal without activating it, so keyboard
+/// focus stays in the app the user is working in.
+#[cfg(target_os = "windows")]
+fn show_window_from_hover(app: &AppHandle, window: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+
+    remember_external_window(app, window.hwnd().ok().map(|h| h.0 as isize).unwrap_or(0));
+    position_window(window, app);
+    let _ = window.set_skip_taskbar(true);
+    if let Ok(h) = window.hwnd() {
+        let hwnd = HWND(h.0 as *mut core::ffi::c_void);
+        // ShowWindow reports whether the window was previously visible, not
+        // whether it succeeded, so verify with is_visible and fall back to Tauri.
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        }
+    }
+    if !window.is_visible().unwrap_or(false) {
+        let _ = window.show();
+    }
+    let _ = window.emit("window-shown", ());
+    if let Some(state) = app.try_state::<AppState>() {
+        *state.last_shown.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now();
+    }
+    log_msg("Курсор у края панели — показываем без активации");
+}
+
+/// Hides the panel with the same raw Win32 path used for hover reveal.
+/// Tauri's `window.hide()` can no-op after a raw `ShowWindow(SW_SHOWNOACTIVATE)`
+/// because its internal visibility flag stayed false.
+#[cfg(target_os = "windows")]
+fn hide_window_from_hover(window: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+
+    if let Ok(h) = window.hwnd() {
+        let hwnd = HWND(h.0 as *mut core::ffi::c_void);
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+    }
+}
+
+/// Cursor-driven auto-hide: hovering the docked screen edge reveals the hidden
+/// panel without stealing focus, and leaving a visible panel hides it after a
+/// short grace delay. Disabled by `auto_hide_on_leave`.
+#[allow(dead_code)]
+pub(crate) fn start_hover_auto_hide(app: AppHandle) {
+    #[cfg(target_os = "windows")]
+    {
+        std::thread::spawn(move || {
+            let mut tick: u32 = 0;
+            let mut geometry: Option<(i32, i32, i32, i32, f64, bool)> = None;
+            let mut zone_was_inside = false;
+            let mut shown_by_hover = false;
+            let mut pointer_was_inside = false;
+            let mut outside_since: Option<std::time::Instant> = None;
+
+            loop {
+                std::thread::sleep(HOVER_POLL_INTERVAL);
+                tick = tick.wrapping_add(1);
+
+                let enabled = app
+                    .try_state::<AppState>()
+                    .and_then(|s| s.settings.lock().ok().map(|s| s.auto_hide_on_leave))
+                    .unwrap_or(false);
+                if !enabled {
+                    geometry = None;
+                    zone_was_inside = false;
+                    shown_by_hover = false;
+                    pointer_was_inside = false;
+                    outside_since = None;
+                    continue;
+                }
+
+                let Some(window) = app.get_webview_window("main") else {
+                    continue;
+                };
+                let Some((cx, cy)) = cursor_screen_pos() else {
+                    continue;
+                };
+
+                if geometry.is_none() || tick % HOVER_GEOMETRY_REFRESH_TICKS == 0 {
+                    let (w, h, x, y, _, dpi, is_right, _) = compute_docked_geometry(&app);
+                    geometry = Some((x, y, w, h, dpi, is_right));
+                }
+                let (gx, gy, gw, gh, dpi_scale, is_right) = geometry.unwrap();
+
+                if !window.is_visible().unwrap_or(false) {
+                    shown_by_hover = false;
+                    pointer_was_inside = false;
+                    outside_since = None;
+
+                    let (zl, zt, zr, zb) =
+                        reveal_zone_rect(gx, gy, gx + gw, gy + gh, is_right, dpi_scale);
+                    let inside_zone = point_in_rect(cx, cy, zl, zt, zr, zb);
+                    // Edge-triggered: hiding via Esc or hotkey while the cursor
+                    // still sits on the edge must not instantly re-show.
+                    let entered = inside_zone && !zone_was_inside;
+                    zone_was_inside = inside_zone;
+                    if entered {
+                        show_window_from_hover(&app, &window);
+                        shown_by_hover = true;
+                        pointer_was_inside = false;
+                        outside_since = None;
+                        geometry = None;
+                    }
+                    continue;
+                }
+
+                let (left, top, right, bottom) = match (window.outer_position(), window.outer_size()) {
+                    (Ok(p), Ok(s)) => (p.x, p.y, p.x + s.width as i32, p.y + s.height as i32),
+                    _ => continue,
+                };
+                let (zl, zt, zr, zb) = reveal_zone_rect(left, top, right, bottom, is_right, dpi_scale);
+                zone_was_inside = point_in_rect(cx, cy, zl, zt, zr, zb);
+
+                let inside = point_in_rect(cx, cy, left, top, right, bottom);
+                let keep_open = app
+                    .try_state::<AppState>()
+                    .and_then(|s| s.keep_open.lock().ok().map(|v| *v))
+                    .unwrap_or(false);
+                if keep_open {
+                    if inside {
+                        pointer_was_inside = true;
+                        shown_by_hover = false;
+                    }
+                    outside_since = None;
+                    continue;
+                }
+
+                if inside {
+                    pointer_was_inside = true;
+                    shown_by_hover = false;
+                    outside_since = None;
+                    continue;
+                }
+
+                // Panels opened by hotkey or tray without the pointer ever
+                // entering stay put until the pointer visits and leaves them.
+                if !pointer_was_inside && !shown_by_hover {
+                    outside_since = None;
+                    continue;
+                }
+
+                match outside_since {
+                    Some(since) if since.elapsed() >= HOVER_HIDE_DELAY => {
+                        hide_window_from_hover(&window);
+                        log_msg("Курсор ушёл с панели — скрываем автоматически");
+                        shown_by_hover = false;
+                        pointer_was_inside = false;
+                        outside_since = None;
+                        geometry = None;
+                    }
+                    Some(_) => {}
+                    None => outside_since = Some(std::time::Instant::now()),
+                }
+            }
+        });
+    }
+}
+
 /// Opens the standalone preview as a small always-on-top window, or retargets
 /// the existing one. The preview used to be an in-panel modal, which could not
 /// leave the narrow clipboard window and disappeared with it.
@@ -1752,6 +1972,39 @@ mod update_tests {
             dock_bar_top_if_blocking(0, 1438, 3440, 1486, 1440, 0, 2990, 3440),
             None
         );
+    }
+
+    #[test]
+    fn reveal_zone_hugs_docked_edge() {
+        // Bottom layout: strip straddles the bottom edge, scaled by DPI with a 4px floor.
+        assert_eq!(reveal_zone_rect(0, 600, 1920, 1080, false, 1.0), (0, 1076, 1920, 1084));
+        assert_eq!(reveal_zone_rect(0, 600, 1920, 1080, false, 1.5), (0, 1074, 1920, 1086));
+        assert_eq!(reveal_zone_rect(0, 600, 1920, 1080, false, 0.5), (0, 1076, 1920, 1084));
+        // Right layout: strip straddles the right edge.
+        assert_eq!(reveal_zone_rect(1560, 0, 1920, 1040, true, 1.25), (1915, 0, 1925, 1040));
+        // Hovering the strip (inside or outside the panel edge) triggers the zone;
+        // the interior and points past the outward margin do not.
+        let (zl, zt, zr, zb) = reveal_zone_rect(0, 600, 1920, 1080, false, 1.0);
+        assert!(point_in_rect(960, 1078, zl, zt, zr, zb));
+        assert!(point_in_rect(960, 1082, zl, zt, zr, zb));
+        assert!(!point_in_rect(960, 1084, zl, zt, zr, zb));
+        assert!(!point_in_rect(960, 700, zl, zt, zr, zb));
+        assert!(point_in_rect(0, 600, 0, 600, 1920, 1080));
+        assert!(!point_in_rect(1920, 600, 0, 600, 1920, 1080));
+    }
+
+    #[test]
+    fn reveal_zone_covers_screen_last_pixel() {
+        // 3440x1440 with an auto-hidden taskbar parked at 1px: the work area ends
+        // at 1439 and a right-docked panel ends at 3439, so the cursor at the
+        // screen's last physical pixel must still fall inside the zone.
+        let (zl, zt, zr, zb) = reveal_zone_rect(0, 1119, 3440, 1439, false, 1.0);
+        assert_eq!((zl, zt, zr, zb), (0, 1435, 3440, 1443));
+        assert!(point_in_rect(960, 1439, zl, zt, zr, zb));
+
+        let (zl, zt, zr, zb) = reveal_zone_rect(3080, 0, 3439, 1439, true, 1.0);
+        assert_eq!((zl, zt, zr, zb), (3435, 0, 3443, 1439));
+        assert!(point_in_rect(3439, 700, zl, zt, zr, zb));
     }
 
     #[test]

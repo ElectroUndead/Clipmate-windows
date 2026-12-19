@@ -125,6 +125,7 @@ const I18N = {
     'settings.group.general': 'Общие',
     'settings.autostart': 'Запуск при входе в Windows',
     'settings.pinWindow': 'Не закрывать при потере фокуса',
+    'settings.hoverAutoHide': 'Скрывать при уводе курсора',
     'settings.incognito': 'Не записывать новые копирования',
     'settings.maxItems': 'Максимум записей',
     'settings.group.storage': 'Хранилище',
@@ -311,6 +312,7 @@ const I18N = {
     'settings.group.general': 'General',
     'settings.autostart': 'Start with Windows',
     'settings.pinWindow': 'Keep open when focus is lost',
+    'settings.hoverAutoHide': 'Hide when cursor leaves',
     'settings.incognito': 'Do not record new copies',
     'settings.maxItems': 'Maximum items',
     'settings.group.storage': 'Storage',
@@ -564,6 +566,7 @@ const DEFAULT_SETTINGS = {
   maxItems: 200,
   showStatusBar: true,
   pinWindow: true,
+  autoHideOnLeave: true,
   theme: 'dark',
   autoStart: false,
   toggleShortcut: 'Ctrl+Shift+V',
@@ -791,6 +794,12 @@ function normalizeSettings(raw) {
   const pinWindow = merged.pinWindow ?? merged.pin_window;
   merged.pinWindow = typeof pinWindow === 'boolean' ? pinWindow : DEFAULT_SETTINGS.pinWindow;
   delete merged.pin_window;
+  const autoHideOnLeave = merged.autoHideOnLeave ?? merged.auto_hide_on_leave ?? merged.auto_hide;
+  merged.autoHideOnLeave = typeof autoHideOnLeave === 'boolean'
+    ? autoHideOnLeave
+    : DEFAULT_SETTINGS.autoHideOnLeave;
+  delete merged.auto_hide_on_leave;
+  delete merged.auto_hide;
   delete merged.maskPii;
   delete merged.mask_pii;
   const screenshotsDir = merged.screenshotsDir ?? merged.screenshots_dir;
@@ -1081,11 +1090,25 @@ function templateFields(text) {
   return fields;
 }
 
+let keepOpenSent = null;
+
 function syncKeepOpen() {
-  // Keep ClipMate visible while the operator clicks into the target field or
-  // while the preview is open; otherwise focus-loss auto-hide closes the panel.
-  const enabled = multiSelected.size > 0 || previewState !== null;
-  invoke('set_keep_open', { enabled }).catch(e => console.error(e));
+  // Keep ClipMate visible while the operator clicks into the target field,
+  // while the preview/dialog is open, or while dragging clips out; otherwise
+  // focus-loss and cursor-leave auto-hide may close the panel.
+  const enabled = multiSelected.size > 0
+    || previewState !== null
+    || showSettings
+    || editDialog !== null
+    || templateDialog !== null
+    || confirmDialog !== null
+    || isDraggingOut;
+  if (keepOpenSent === enabled) return;
+  keepOpenSent = enabled;
+  invoke('set_keep_open', { enabled }).catch(e => {
+    keepOpenSent = null;
+    console.error(e);
+  });
 }
 
 function toggleMultiSelect(id) {
@@ -1799,6 +1822,7 @@ function startRecording(target) {
 
 function render() {
   syncDialogWindow();
+  syncKeepOpen();
   const app = document.getElementById('app');
   const isRight = settings.layout === 'right';
   const layoutClass = isRight ? 'right-layout' : 'bottom-layout';
@@ -2253,6 +2277,10 @@ function renderSettings() {
           <div class="settings-row">
             <span class="settings-label">${t('settings.pinWindow')}</span>
             <div class="toggle ${settings.pinWindow ? 'active' : ''}" id="setting-pin"></div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">${t('settings.hoverAutoHide')}</span>
+            <div class="toggle ${settings.autoHideOnLeave ? 'active' : ''}" id="setting-hover-autohide"></div>
           </div>
           <div class="settings-row">
             <span class="settings-label">${t('settings.incognito')}</span>
@@ -2842,7 +2870,7 @@ function setupDelegatedEvents() {
     dt.setData('text/unicode', text);
     dt.effectAllowed = 'copy';
     source.classList.add('drag-source');
-    invoke('set_keep_open', { enabled: true }).catch((err) => console.error(err));
+    syncKeepOpen();
   });
 
   app.addEventListener('dragend', (e) => {
@@ -3261,6 +3289,11 @@ function bindSettingsEvents() {
 
   document.getElementById('setting-pin')?.addEventListener('click', (e) => {
     settings.pinWindow = !settings.pinWindow;
+    e.currentTarget.classList.toggle('active');
+  });
+
+  document.getElementById('setting-hover-autohide')?.addEventListener('click', (e) => {
+    settings.autoHideOnLeave = !settings.autoHideOnLeave;
     e.currentTarget.classList.toggle('active');
   });
 
